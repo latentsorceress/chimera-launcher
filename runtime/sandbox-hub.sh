@@ -1,0 +1,95 @@
+#!/usr/bin/env bash
+# Runs inside a private user + network namespace (started by nucleus-linux with
+# `unshare --user --map-root-user --net --mount`), where it is root and owns the network.
+# It creates a bridge and starts one bubblewrap sandbox per instance, each in its own
+# network namespace wired to the bridge, then waits for them.
+#
+# Plan directory ($1), written by nucleus-linux:
+#   config          shell vars: N STAGGER GAMESCOPE HOSTNET SUBNET HOST_UID HOST_GID RUNTIME DRY
+#   inst.I/env      NUL-separated NAME=VALUE pairs for the instance
+#   inst.I/argv     NUL-separated command run in the sandbox (after the gamescope wrapper)
+#   inst.I/ro       NUL-separated paths bound read-only (the original game install)
+#   inst.I/pad      shell vars PAD_EV PAD_JS PAD_HIDRAW=(...)
+#   inst.I/size     "WIDTH HEIGHT"
+# It writes gs.I (pid of the instance's window process) for window placement.
+set -euo pipefail
+RUN=$1
+source "$RUN/config"
+
+if [[ $HOSTNET != 1 ]]; then
+  ip link set lo up
+  ip link add br0 type bridge
+  ip addr add "$SUBNET.1/24" dev br0
+  ip link set br0 up
+fi
+
+pids=()
+trap 'kill "${pids[@]}" 2>/dev/null; exit 0' TERM INT
+
+start_instance() {
+  local i=$1 d=$RUN/inst.$1
+  local PAD_EV= PAD_JS= PAD_HIDRAW=()
+  source "$d/pad"
+  local W H; read -r W H < "$d/size"
+
+  local a=(--dev-bind / / --unshare-user --uid "$HOST_UID" --gid "$HOST_GID"
+           --unshare-pid --proc /proc --die-with-parent --tmpfs /dev/input)
+  [[ $HOSTNET == 1 ]] || a+=(--unshare-net)
+  # Only this player's controller is visible: its evdev node, joystick node and hidraw.
+  [[ -n $PAD_EV ]] && a+=(--dev-bind "$PAD_EV" "$PAD_EV")
+  [[ -n $PAD_JS ]] && a+=(--dev-bind "$PAD_JS" "$PAD_JS")
+  local h; for h in /dev/hidraw*; do
+    [[ -e $h ]] || continue
+    [[ " ${PAD_HIDRAW[*]} " == *" $h "* ]] && continue
+    a+=(--ro-bind /dev/null "$h")
+  done
+  local p; while IFS= read -r -d '' p; do a+=(--ro-bind "$p" "$p"); done < "$d/ro"
+  local kv; while IFS= read -r -d '' kv; do a+=(--setenv "${kv%%=*}" "${kv#*=}"); done < "$d/env"
+
+  local cmd=()
+  if [[ $GAMESCOPE == 1 ]]; then
+    # Xwayland in gamescope wants a /tmp/.X11-unix owned by us or root; the host's belongs to
+    # real root, which is unmapped here. X display numbers cannot clash: abstract sockets
+    # are per network namespace.
+    a+=(--tmpfs /tmp/.X11-unix --unsetenv DISPLAY)
+    cmd+=(gamescope -W "$W" -H "$H" -w "$W" -h "$H" -S fit --)
+  fi
+  local arg; while IFS= read -r -d '' arg; do cmd+=("$arg"); done < "$d/argv"
+
+  if [[ $DRY == 1 ]]; then
+    echo "# instance $i (ip $SUBNET.$((10 + i)))"; printf '%q ' bwrap "${a[@]}" -- "${cmd[@]}"; echo; echo
+    BWRAP_PID=; return
+  fi
+
+  local fifo=$RUN/block.$i info=$RUN/info.$i w
+  mkfifo "$fifo"
+  bwrap "${a[@]}" --info-fd 3 --block-fd 4 -- "${cmd[@]}" 3>"$info" 4<"$fifo" \
+    > >(sed -u "s/^/[p$i] /") 2>&1 &
+  BWRAP_PID=$!
+  exec {w}>"$fifo"
+  local t=0; until grep -q child-pid "$info" 2>/dev/null; do sleep 0.05; ((++t < 200)) || { echo "sandbox $i did not start" >&2; return 1; }; done
+  local pid; pid=$(grep -o '"child-pid": *[0-9]*' "$info" | grep -o '[0-9]*$')
+
+  if [[ $HOSTNET != 1 ]]; then
+    # A default route is needed: Windows games broadcast to 255.255.255.255, which
+    # fails with ENETUNREACH without one.
+    ip link add "vh$i" type veth peer name eth0 netns "$pid"
+    ip link set "vh$i" master br0 up
+    nsenter -t "$pid" -n sh -c "ip link set lo up && ip addr add $SUBNET.$((10 + i))/24 brd + dev eth0 \
+      && ip link set eth0 up && ip route add default via $SUBNET.1"
+  fi
+  echo go >&"$w"; exec {w}>&-
+
+  # bwrap's init is $pid; its first child is gamescope (or the game). The compositor sees that pid.
+  t=0; local gs=
+  until gs=$(pgrep -P "$pid" | head -1) && [[ -n $gs ]]; do sleep 0.1; ((++t < 100)) || break; done
+  echo "${gs:-0}" > "$RUN/gs.$i"
+}
+
+for ((i = 1; i <= N; i++)); do
+  start_instance "$i"
+  [[ -n ${BWRAP_PID:-} ]] && pids+=("$BWRAP_PID")
+  ((i < N && DRY != 1)) && sleep "$STAGGER"
+done
+((DRY == 1)) && exit 0
+wait "${pids[@]}" 2>/dev/null || true
