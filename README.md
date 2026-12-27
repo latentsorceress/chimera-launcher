@@ -9,6 +9,7 @@ It has a controller-only fullscreen GUI, made for playing through Sunshine and M
 ## Requirements
 
 * node ≥ 18, bubblewrap (`bwrap`), `unshare` and `ip` (util-linux, iproute2), unzip
+* For `--steam-player`: Steam running and logged in, `pasta` (passt) and `nft` (nftables)
 * [umu-launcher](https://github.com/Open-Wine-Components/umu-launcher) (`umu-run`)
 * GE-Proton. The default is `~/.local/share/Steam/compatibilitytools.d/GE-Proton11-5-x86_64`; set `PROTONPATH` to use another.
 * gamescope (optional; use `--no-gamescope` without it)
@@ -33,6 +34,7 @@ Useful `play` flags:
 | `-n N` | Set the number of players. The default is one per gamepad, minimum 2. |
 | `--pad I=/dev/input/eventX` | Assign controllers explicitly. |
 | `--keyboard I` | Player I uses keyboard and mouse. |
+| `--steam-player I` | Player I plays on your own Steam account through the running Steam client, not Goldberg, so their progress, achievements and online sign-ins (such as Xbox Live in Halo MCC) count. The players' private LAN then also gets internet access, through `pasta`. |
 | `-o KEY=VALUE` | Set a handler option. |
 | `--game-path PATH` | Use this path when the game isn't found automatically. It is remembered. |
 | `--layout rows\|cols` | Choose the tiling for 2 players. |
@@ -44,7 +46,7 @@ Useful `play` flags:
 
 To end a session, close the windows or press Ctrl+C.
 
-## GUI (controller only)
+## GUI (controller first; mouse and keyboard work too)
 
 ```sh
 nucleus-linux gui            # fullscreen, driven entirely by gamepads
@@ -57,7 +59,7 @@ After `sunshine-app`, restart Sunshine once so that it re-reads its app list. La
 | Screen | Controls |
 |---|---|
 | **Library**: your installed games, with cover art | A opens a game, Start opens the menu (reload, exit) |
-| **Game lobby** | Everyone presses **A on their own controller** to join, in player order. B leaves (player 1's B goes back). The d-pad changes the handler's options, the screen split, private LAN or real network, and Proton game fixes. Start starts the game. Settings are remembered per game. |
+| **Game lobby** | Everyone presses **A on their own controller** to join, in player order. One person can play with the keyboard and mouse instead: pick **Keyboard & mouse player** or click the empty join slot. B leaves (player 1's B goes back). The d-pad changes the handler's options, which player uses your Steam account, the screen split, private LAN or real network, and Proton game fixes. Start starts the game. Settings are remembered per game. |
 | **Get games**: the hub's most-downloaded handlers | Y searches with an on-screen keyboard, A shows details and downloads |
 | **Find the game folder** (when a game isn't found automatically) | A opens a folder, X goes up, LB/RB jump between home, Steam libraries and drives, Y uses the current folder |
 | **Session** | **Hold Select + Start, or the Guide button, for 2 seconds on any controller to end the session.** This works while the games have focus. |
@@ -66,8 +68,10 @@ How it works:
 
 * The GUI reads the controllers directly from `/dev/input` (never grabbing them), so each "A to join" press identifies the exact device that player's sandbox gets.
 * Moonlight controllers are virtual devices created by Sunshine (`libvirtualhid`). Virtual pads are normally skipped because Steam Input's would duplicate real ones, but Sunshine's are kept, and so are Bluetooth LE controllers (such as Xbox Wireless), which BlueZ also creates as virtual `uhid` devices. Set `NL_VIRTUAL_PADS=all` to keep every virtual pad, or `none` to drop them all.
+* Paired Bluetooth gamepads are marked trusted automatically (when `gui` starts, every 15 s while it runs, and when `play` starts), so they reconnect by themselves when switched on.
 * The page is a local web server (`lib/gui.js`) shown in a Chromium `--kiosk` app window. `NL_BROWSER` picks another browser, and `NL_GUI_PORT` fixes the port. A session runs `nucleus-linux play` with `--pad` set for each joined player. On KDE, the GUI window is kept below the game windows while a session runs and brought back afterwards.
-* Keyboard fallback for testing: arrow keys, Enter (A), Esc (B), X, Y, Tab (Start).
+* Mouse: hovering focuses, left click is A, right click (or a click outside a dialog) is B, and the button hints at the bottom can be clicked. The pointer hides again on controller input.
+* Keyboard: arrow keys, Enter (A), Esc (B), X, Y, Tab (Start). The on-screen keyboard also takes typing.
 
 ## How it works
 

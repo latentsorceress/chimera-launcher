@@ -17,7 +17,12 @@
 * { box-sizing: border-box; }
 html { font-size: clamp(14px, 1.2vw, 30px); }
 html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); overflow: hidden;
-  font-family: "Inter", "Noto Sans", "Cantarell", system-ui, sans-serif; cursor: none; user-select: none; }
+  font-family: "Inter", "Noto Sans", "Cantarell", system-ui, sans-serif; cursor: default; user-select: none; }
+/* The pointer shows while the mouse is used and hides again on controller or keyboard input. */
+[data-f], [data-btn], [data-join], .row .value .arrow { cursor: pointer; }
+.hint[data-btn]:hover { color: var(--text); }
+.slot[data-join]:hover { border-color: var(--accent); }
+body.no-pointer, body.no-pointer * { cursor: none !important; }
 body { background: radial-gradient(ellipse at 20% -10%, #1b2436 0%, var(--bg) 55%); }
 #app { height: 100%; display: flex; flex-direction: column; }
 

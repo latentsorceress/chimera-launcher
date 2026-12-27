@@ -1,5 +1,6 @@
-// Nucleus Co-op for Linux: controller-only front end.
-// Input arrives from the server (evdev) as {pad, btn, down}; the keyboard works too, for testing.
+// Nucleus Co-op for Linux: controller-first front end.
+// Input arrives from the server (evdev) as {pad, btn, down}. The mouse and keyboard work too:
+// hover focuses, left click is A, right click (or a click outside a dialog) is B.
 'use strict';
 
 const $ = (s) => document.querySelector(s);
@@ -22,7 +23,7 @@ const glyph = (b) => {
   const k = { a: 'A', b: 'B', x: 'X', y: 'Y', start: 'START', select: 'SELECT', guide: 'GUIDE', lb: 'LB', rb: 'RB', dpad: '✥' }[b] || b;
   return `<span class="btn-glyph ${b}${k.length > 1 ? ' wide' : ''}">${k}</span>`;
 };
-const hint = (b, text) => `<span class="hint">${[].concat(b).map(glyph).join('')} ${esc(text)}</span>`;
+const hint = (b, text) => `<span class="hint"${typeof b === 'string' && b !== 'dpad' ? ` data-btn="${b}"` : ''}>${[].concat(b).map(glyph).join('')} ${esc(text)}</span>`;
 const PAD_SVG = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 7h10a5 5 0 0 1 4.9 6l-.8 3.6a2.6 2.6 0 0 1-4.5 1.1L14.8 16H9.2l-1.8 1.7a2.6 2.6 0 0 1-4.5-1.1L2.1 13A5 5 0 0 1 7 7zm0 2.5a.9.9 0 0 0-.9.9V11H5.4a.9.9 0 0 0 0 1.8h.7v.7a.9.9 0 0 0 1.8 0v-.7h.7a.9.9 0 0 0 0-1.8h-.7v-.6a.9.9 0 0 0-.9-.9zm9.6.6a1 1 0 1 0 0 2 1 1 0 0 0 0-2zm-2 2.2a1 1 0 1 0 0 2 1 1 0 0 0 0-2z"/></svg>';
 const shortName = (n) => String(n || 'Controller').replace(/^libvirtualhid\s*/i, '').replace(/\(virtual\)\s*/i, '').replace(/Microsoft\s+/i, '').trim() || 'Controller';
 
@@ -55,6 +56,9 @@ function gridMove(count, focus, btn) {
 }
 const listMove = (n, f, btn) => (btn === 'up' ? Math.max(0, f - 1) : btn === 'down' ? Math.min(n - 1, f + 1) : f);
 const realPad = (pad) => S.pads.some((p) => p.ev === pad);
+// The keyboard-and-mouse player's place in the lobby's player list (at most one).
+const KBM = 'kbm';
+const joinable = (p) => p === KBM || realPad(p);
 
 // ---------------------------------------------------------------- data
 async function loadGames(refresh) {
@@ -80,6 +84,7 @@ const library = {
       footer(hint('a', 'Open'), hint('dpad', 'Move'), hint('start', 'Menu'));
   },
   focusKey: () => String(S.lib),
+  setFocus(k) { S.lib = Number(k); },
   after() {
     const g = S.games[S.lib];
     $('#finfo').innerHTML = g
@@ -98,7 +103,7 @@ const library = {
 function openSetup(game, pad, joined) {
   const values = {};
   for (const o of game.options) values[o.key] = o.value;
-  S.setup = { game, values, joined: joined || (realPad(pad) ? [pad] : []), focus: 0, layout: game.settings.layout, hostNetwork: game.settings.hostNetwork, noProtonfixes: game.settings.noProtonfixes };
+  S.setup = { game, values, joined: joined || (realPad(pad) ? [pad] : pad === KBM ? [KBM] : []), focus: 0, layout: game.settings.layout, hostNetwork: game.settings.hostNetwork, noProtonfixes: game.settings.noProtonfixes, steamPlayer: game.settings.steamPlayer || 0 };
   S.screen = 'setup';
 }
 const LAYOUTS = [['auto', 'Automatic'], ['rows', 'Top and bottom'], ['cols', 'Side by side']];
@@ -106,11 +111,16 @@ function setupItems() {
   const s = S.setup, g = s.game;
   const items = [{ k: 'start', label: 'Start game', primary: true, disabled: !g.exe || !s.joined.length || !!g.error }];
   if (!g.exe) items.push({ k: 'locate', label: 'Find the game folder', desc: `Point to the folder that holds ${g.exeName}. It only needs to be done once.` });
+  const kbm = s.joined.indexOf(KBM);
+  items.push({ k: 'kbm', label: 'Keyboard & mouse player', value: kbm >= 0 ? `Player ${kbm + 1}` : 'Not playing', cycle: true,
+    desc: "Lets one person play with this PC's keyboard and mouse. They control whichever game window has focus: click their window to give it focus." });
   for (const o of g.options) {
     let value = s.values[o.key];
     if (o.type === 'bool') value = /^(true|1|yes)$/i.test(value) ? 'On' : 'Off';
     items.push({ k: 'opt', o, label: o.name, value, desc: o.desc, cycle: o.type !== 'text' });
   }
+  if (g.steamId) items.push({ k: 'steam', label: 'Your Steam account', value: s.steamPlayer ? `Player ${s.steamPlayer}` : 'Off', cycle: true,
+    desc: "One player plays on your own Steam account instead of a stand-in one, so their progress, achievements and online sign-ins (like Xbox Live in Halo) count. Steam must be running. The other players stay on stand-in accounts; the players' LAN then also has internet access." });
   items.push({ k: 'layout', label: 'Screen split', value: (LAYOUTS.find((l) => l[0] === s.layout) || LAYOUTS[0])[1], cycle: true,
     desc: 'How the screen is divided. Automatic stacks 2 players top and bottom and puts 3 or 4 in a grid.' });
   items.push({ k: 'net', label: 'Network', value: s.hostNetwork ? 'Real network' : 'Private LAN', cycle: true,
@@ -129,9 +139,12 @@ const setup = {
     for (let i = 0; i < nSlots; i++) {
       const ev = s.joined[i];
       const pad = ev && S.pads.find((p) => p.ev === ev);
+      const who = ev === KBM ? 'Keyboard & mouse' : shortName(pad && pad.name);
       slots += ev
-        ? `<div class="slot joined" style="--pc:${pcol(i)}"><div class="num">${i + 1}</div><div class="who"><b>Player ${i + 1}</b>${esc(shortName(pad && pad.name))}</div></div>`
-        : `<div class="slot${i === s.joined.length ? ' waiting' : ''}"><div class="num">${i + 1}</div><div class="who">${i === s.joined.length ? 'Press A to join' : 'Open'}</div></div>`;
+        ? `<div class="slot joined" style="--pc:${pcol(i)}"><div class="num">${i + 1}</div><div class="who"><b>Player ${i + 1}</b>${esc(who)}</div></div>`
+        : i === s.joined.length
+          ? `<div class="slot waiting"${s.joined.includes(KBM) ? '' : ' data-join="kbm" title="Click to join with keyboard and mouse"'}><div class="num">${i + 1}</div><div class="who">Press A to join${s.joined.includes(KBM) ? '' : '<br>or click here for keyboard & mouse'}</div></div>`
+          : `<div class="slot"><div class="num">${i + 1}</div><div class="who">Open</div></div>`;
     }
     const status = g.error ? `<div class="status err">✕ Script error</div>` : g.exe ? `<div class="status ok">● Ready</div>` : `<div class="status miss">▲ Game not found</div>`;
     const rows = setupItems().map((it, i) => it.primary
@@ -146,11 +159,12 @@ const setup = {
       footer(hint('a', s.joined.length ? 'Join / Select' : 'Join'), hint('dpad', 'Change'), hint('b', 'Leave'), hint('start', 'Start game'));
   },
   focusKey: () => String(S.setup.focus),
+  setFocus(k) { S.setup.focus = Number(k); },
   after() {
     const it = setupItems()[S.setup.focus];
     const g = S.setup.game;
     let d = it && it.desc ? it.desc : '';
-    if (it && it.k === 'start') d = g.error ? g.error : !g.exe ? `${g.exeName} was not found in your Steam libraries.` : !S.setup.joined.length ? 'Everyone who wants to play presses A on their controller.' : `${S.setup.joined.length} player${S.setup.joined.length > 1 ? 's' : ''} ready.${g.notes ? '\n\nNotes from the script: ' + g.notes.slice(0, 300) : ''}`;
+    if (it && it.k === 'start') d = g.error ? g.error : !g.exe ? `${g.exeName} was not found in your Steam libraries.` : !S.setup.joined.length ? 'Everyone who wants to play presses A on their controller. One person can play with the keyboard and mouse instead.' : `${S.setup.joined.length} player${S.setup.joined.length > 1 ? 's' : ''} ready.${g.notes ? '\n\nNotes from the script: ' + g.notes.slice(0, 300) : ''}`;
     $('#sdesc').textContent = d;
   },
   onButton(pad, btn) {
@@ -186,7 +200,9 @@ const setup = {
 function change(it, d) {
   const s = S.setup;
   const cyc = (list, cur) => list[(list.indexOf(cur) + d + list.length) % list.length];
-  if (it.k === 'layout') s.layout = cyc(LAYOUTS.map((l) => l[0]), s.layout);
+  if (it.k === 'kbm') toggleKbm();
+  else if (it.k === 'steam') { const n = Math.max(1, s.joined.length); s.steamPlayer = (s.steamPlayer + d + n + 1) % (n + 1); }
+  else if (it.k === 'layout') s.layout = cyc(LAYOUTS.map((l) => l[0]), s.layout);
   else if (it.k === 'net') s.hostNetwork = !s.hostNetwork;
   else if (it.k === 'fixes') s.noProtonfixes = !s.noProtonfixes;
   else if (it.k === 'opt') {
@@ -196,13 +212,20 @@ function change(it, d) {
     else if (o.type === 'number') s.values[o.key] = String((Number(cur) || 0) + d);
   }
 }
+function toggleKbm() {
+  const s = S.setup;
+  const i = s.joined.indexOf(KBM);
+  if (i >= 0) s.joined.splice(i, 1);
+  else if (s.joined.length >= s.game.maxPlayers) toast(`This game supports at most ${s.game.maxPlayers} players`, 'error');
+  else s.joined.push(KBM);
+}
 async function startGame() {
   const s = S.setup, g = s.game;
   if (g.error) return toast('The game script failed to load: ' + g.error, 'error');
   if (!g.exe) return toast(`Find the game folder first (${g.exeName} was not found)`, 'error');
-  if (!s.joined.length) return toast('Press A on each controller to join first', 'error');
+  if (!s.joined.length) return toast('Press A on each controller to join first, or add the keyboard & mouse player', 'error');
   try {
-    const j = await api('/api/play', { id: g.id, pads: s.joined, options: s.values, layout: s.layout, hostNetwork: s.hostNetwork, noProtonfixes: s.noProtonfixes, dryRun: !!window.NL_DRY });
+    const j = await api('/api/play', { id: g.id, pads: s.joined, options: s.values, layout: s.layout, hostNetwork: s.hostNetwork, noProtonfixes: s.noProtonfixes, steamPlayer: s.steamPlayer > s.joined.length ? 0 : s.steamPlayer, dryRun: !!window.NL_DRY });
     S.session = j.session;
     S.screen = 'session';
     render();
@@ -233,6 +256,7 @@ const session = {
       footer(ended ? hint('a', 'Continue') : s.state === 'running' ? hint('y', 'End session now') : '');
   },
   focusKey: () => '0',
+  setFocus() {},
   onButton(pad, btn) {
     const s = S.session;
     if (s.state === 'ended' && (btn === 'a' || btn === 'b')) { closeSession(); return; }
@@ -245,7 +269,7 @@ async function closeSession() {
   await api('/api/dismiss', {}).catch(() => {});
   S.session = null;
   const g = S.games.find((x) => x.id === s.id);
-  if (g) { const joined = S.setup && S.setup.game.id === g.id ? S.setup.joined.filter(realPad) : []; openSetup(g, null, joined); }
+  if (g) { const joined = S.setup && S.setup.game.id === g.id ? S.setup.joined.filter(joinable) : []; openSetup(g, null, joined); }
   else S.screen = 'library';
   render();
 }
@@ -274,10 +298,11 @@ const hubScreen = {
     const body = h.loading ? '<div class="spinner"></div><p class="empty" style="margin-top:0">Loading the hub…</p>'
       : h.error ? `<p class="empty">Could not reach hub.splitscreen.me: ${esc(h.error)}</p>`
         : h.items.length ? `<div class="grid">${tiles}</div>` : `<p class="empty">Nothing matches “${esc(h.query)}”.</p>`;
-    return header('Get games') + `<div class="searchbar">${glyph('y')}<div class="field${h.query ? '' : ' placeholder'}">${h.query ? esc(h.query) : 'Search games'}</div></div>
+    return header('Get games') + `<div class="searchbar" data-btn="y">${glyph('y')}<div class="field${h.query ? '' : ' placeholder'}">${h.query ? esc(h.query) : 'Search games'}</div></div>
       <main><div class="scroll">${body}</div></main>` + footer(hint('a', 'Details'), hint('y', 'Search'), hint('b', 'Back'));
   },
   focusKey: () => String(S.hub.focus),
+  setFocus(k) { S.hub.focus = Number(k); },
   onButton(pad, btn) {
     const h = S.hub;
     if (['up', 'down', 'left', 'right'].includes(btn)) h.focus = gridMove(h.items.length, h.focus, btn);
@@ -300,6 +325,7 @@ function openDetail(x, openerPad) {
         <div class="menu">${o.items().map((it, i) => `<div class="row${i === 0 ? ' primary' : ''}${o.busy && i === 0 ? ' disabled' : ''}" data-f="${i}"><span class="name">${esc(it.label)}</span></div>`).join('')}</div></div></div></div>`;
     },
     focusKey: () => String(o.focus),
+    setFocus(k) { o.focus = Number(k); },
     onButton(pad, btn) {
       if (o.busy) return;
       const items = o.items();
@@ -338,6 +364,7 @@ function confirmBox(title, text, items) {
     render: () => `<div class="dialog" style="width:min(40rem,90vw)"><h2>${esc(title)}</h2><div class="body">${esc(text)}</div>
       <div class="menu">${items.map((it, i) => `<div class="row${it.danger ? ' danger' : ''}" data-f="${i}"><span class="name">${esc(it.label)}</span></div>`).join('')}</div></div>`,
     focusKey: () => String(o.focus),
+    setFocus(k) { o.focus = Number(k); },
     async onButton(pad, btn) {
       if (btn === 'up' || btn === 'down') o.focus = listMove(items.length, o.focus, btn);
       else if (btn === 'b') closeOverlay(o);
@@ -358,6 +385,7 @@ function openMenu() {
     render: () => `<div class="dialog" style="width:min(32rem,90vw)"><h2>Menu</h2><div class="body">${S.pads.length} controller${S.pads.length === 1 ? '' : 's'} connected${S.pads.length ? ':\n' + S.pads.map((p) => '· ' + shortName(p.name)).join('\n') : ''}</div>
       <div class="menu">${items.map((it, i) => `<div class="row${it.danger ? ' danger' : ''}" data-f="${i}"><span class="name">${esc(it.label)}</span></div>`).join('')}</div></div>`,
     focusKey: () => String(o.focus),
+    setFocus(k) { o.focus = Number(k); },
     onButton(pad, btn) {
       if (btn === 'up' || btn === 'down') o.focus = listMove(items.length, o.focus, btn);
       else if (btn === 'b' || btn === 'start') closeOverlay(o);
@@ -378,6 +406,16 @@ function openKeyboard(title, text, done) {
         <div class="osk">${keys}</div><div style="display:flex;gap:1.4rem;color:var(--dim);font-size:0.85rem;justify-content:center">${hint('a', 'Type')}${hint('x', 'Delete')}${hint('y', 'Space')}${hint('start', 'Done')}${hint('b', 'Cancel')}</div></div>`;
     },
     focusKey: () => `${o.r}.${o.c}`,
+    setFocus(k) { [o.r, o.c] = k.split('.').map(Number); },
+    // A real keyboard types straight into the field.
+    onKey(e) {
+      if (e.key === 'Enter') { closeOverlay(o); done(o.text); }
+      else if (e.key === 'Escape') closeOverlay(o);
+      else if (e.key === 'Backspace') o.text = o.text.slice(0, -1);
+      else if (e.key.length === 1 && !e.ctrlKey && !e.altKey && !e.metaKey) { if (o.text.length < 60) o.text += e.key; }
+      else return false;
+      return true;
+    },
     onButton(pad, btn) {
       const row = o.rows[o.r];
       if (btn === 'left') o.c = (o.c - 1 + row.length) % row.length;
@@ -412,6 +450,7 @@ function openFolder(game) {
         <div style="display:flex;gap:1.4rem;color:var(--dim);font-size:0.85rem">${hint('a', 'Open')}${hint('x', 'Up')}${hint(['lb', 'rb'], 'Places')}${hint('y', 'Use this folder')}${hint('b', 'Cancel')}</div></div>`;
     },
     focusKey: () => String(o.focus),
+    setFocus(k) { o.focus = Number(k); },
     async go(p) {
       o.loading = true; render();
       try {
@@ -453,7 +492,7 @@ function openFolder(game) {
 
 // ---------------------------------------------------------------- rendering
 const SCREENS = { library, setup, session, hub: hubScreen };
-let lastApp = '', lastOverlay = '';
+let lastApp = '', lastOverlay = '', mouseFocus = false;
 function render() {
   if (S.session && S.screen !== 'session') S.screen = 'session';
   const scr = SCREENS[S.screen];
@@ -470,7 +509,7 @@ function applyFocus(root, key) {
   for (const el of document.querySelectorAll(`${root} [data-f]`)) {
     const on = key !== null && el.dataset.f === key;
     if (on !== el.classList.contains('focus')) el.classList.toggle('focus', on);
-    if (on) el.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'smooth' });
+    if (on && !mouseFocus) el.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'smooth' });
   }
 }
 
@@ -478,6 +517,7 @@ function applyFocus(root, key) {
 const DIRS = { up: 'up', down: 'down', left: 'left', right: 'right', sup: 'up', sdown: 'down', sleft: 'left', sright: 'right' };
 const repeats = new Map();
 function input(pad, raw, down) {
+  if (down && pad !== 'mouse') document.body.classList.add('no-pointer');
   const dir = DIRS[raw];
   const key = pad + ':' + raw;
   if (dir) {
@@ -493,12 +533,47 @@ function press(pad, btn) {
   const target = top || SCREENS[S.screen];
   try { const r = target.onButton(pad, btn); if (r && r.catch) r.catch((e) => toast(e.message, 'error')); }
   catch (e) { toast(e.message, 'error'); }
-  render();
+  // A mouse press does not scroll the page: the list would slide away under the pointer.
+  mouseFocus = pad === 'mouse';
+  try { render(); } finally { mouseFocus = false; }
 }
 const KEYMAP = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', Enter: 'a', Escape: 'b', Backspace: 'b', KeyX: 'x', KeyY: 'y', Tab: 'start', Backquote: 'select', PageUp: 'lb', PageDown: 'rb' };
-addEventListener('keydown', (e) => { const b = KEYMAP[e.code]; if (!b) return; e.preventDefault(); if (!e.repeat) input('keyboard', b, true); });
+addEventListener('keydown', (e) => {
+  const top = overlays[overlays.length - 1];
+  if (top && top.onKey && top.onKey(e)) { e.preventDefault(); render(); return; }
+  const b = KEYMAP[e.code]; if (!b) return; e.preventDefault(); if (!e.repeat) input('keyboard', b, true);
+});
 addEventListener('keyup', (e) => { const b = KEYMAP[e.code]; if (b) input('keyboard', b, false); });
-addEventListener('contextmenu', (e) => e.preventDefault());
+
+// Mouse. Only the top layer (the open dialog, else the screen) reacts.
+const activeLayer = () => (overlays.length ? { root: $('#overlay'), target: overlays[overlays.length - 1] } : { root: $('#app'), target: SCREENS[S.screen] });
+function focusFromMouse(el) {
+  const { root, target } = activeLayer();
+  const f = el && el.closest('[data-f]');
+  if (!f || !root.contains(f) || !target.setFocus || target.focusKey() === f.dataset.f) return !!f && root.contains(f);
+  target.setFocus(f.dataset.f);
+  mouseFocus = true;
+  try { render(); } finally { mouseFocus = false; }
+  return true;
+}
+addEventListener('mousemove', (e) => {
+  document.body.classList.remove('no-pointer');
+  if (e.movementX || e.movementY) focusFromMouse(e.target);
+});
+addEventListener('click', (e) => {
+  if (e.button !== 0) return;
+  const { root } = activeLayer();
+  const btn = e.target.closest('[data-btn]');
+  if (btn) return press('mouse', btn.dataset.btn);
+  // Outside the open dialog: close it.
+  if (overlays.length && !e.target.closest('#overlay .dialog')) return press('mouse', 'b');
+  if (!root.contains(e.target)) return;
+  if (e.target.closest('[data-join]') && S.screen === 'setup' && !overlays.length) { toggleKbm(); return render(); }
+  const arrow = e.target.closest('.arrow');
+  if (arrow && focusFromMouse(arrow)) return press('mouse', arrow.textContent === '◀' ? 'left' : 'right');
+  if (focusFromMouse(e.target)) press('mouse', 'a');
+});
+addEventListener('contextmenu', (e) => { e.preventDefault(); press('mouse', 'b'); });
 
 // ---------------------------------------------------------------- server events
 function connect() {
@@ -509,7 +584,7 @@ function connect() {
     else if (ev.type === 'input') input(ev.pad, ev.btn, ev.down);
     else if (ev.type === 'pads') {
       S.pads = ev.pads;
-      if (S.setup) S.setup.joined = S.setup.joined.filter(realPad);
+      if (S.setup) S.setup.joined = S.setup.joined.filter(joinable);
       render();
     } else if (ev.type === 'session') {
       const prev = S.session;

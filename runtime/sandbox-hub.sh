@@ -1,16 +1,21 @@
 #!/usr/bin/env bash
 # Runs inside a private user + network namespace (started by nucleus-linux with
-# `unshare --user --map-root-user --net --mount`), where it is root and owns the network.
-# It creates a bridge and starts one bubblewrap sandbox per instance, each in its own
-# network namespace wired to the bridge, then waits for them.
+# `unshare --user --map-root-user --net --mount`, or under pasta when the LAN needs the
+# internet), where it is root and owns the network. It creates a bridge and starts one
+# bubblewrap sandbox per instance, each in its own network namespace wired to the bridge,
+# then waits for them.
 #
 # Plan directory ($1), written by nucleus-linux:
 #   config          shell vars: N STAGGER GAMESCOPE HOSTNET SUBNET HOST_UID HOST_GID RUNTIME DRY
+#                   INTERNET (1: the LAN reaches the internet through pasta's interface, NATed)
+#                   DNS (with INTERNET: the address pasta forwards DNS queries from)
 #   inst.I/env      NUL-separated NAME=VALUE pairs for the instance
 #   inst.I/argv     NUL-separated command run in the sandbox (after the gamescope wrapper)
 #   inst.I/ro       NUL-separated paths bound read-only (the original game install)
 #   inst.I/pad      shell vars PAD_EV PAD_JS PAD_HIDRAW=(...)
 #   inst.I/size     "WIDTH HEIGHT"
+#   inst.I/steam    present for a player on the real Steam client: no PID namespace, so the
+#                   Steam client and KWin see the game's real process IDs
 # It writes gs.I (pid of the instance's window process) for window placement.
 set -euo pipefail
 RUN=$1
@@ -23,6 +28,22 @@ if [[ $HOSTNET != 1 ]]; then
   ip link set br0 up
 fi
 
+INTERNET=${INTERNET:-0}
+RESOLV=
+if [[ $HOSTNET != 1 && $INTERNET == 1 ]]; then
+  # pasta gave this namespace an interface with a default route to the internet: route and
+  # masquerade the players' LAN through it. DNS: the host's resolver is a loopback address
+  # (systemd-resolved), so the players ask pasta's DNS forwarder instead.
+  echo 1 > /proc/sys/net/ipv4/ip_forward
+  nft -f - <<NFT
+table ip nucleus {
+  chain post { type nat hook postrouting priority srcnat; ip saddr $SUBNET.0/24 oifname != "br0" masquerade; }
+}
+NFT
+  RESOLV=$RUN/resolv.conf
+  printf 'nameserver %s\n' "$DNS" > "$RESOLV"
+fi
+
 pids=()
 trap 'kill "${pids[@]}" 2>/dev/null; exit 0' TERM INT
 
@@ -32,8 +53,10 @@ start_instance() {
   source "$d/pad"
   local W H; read -r W H < "$d/size"
 
-  local a=(--dev-bind / / --unshare-user --uid "$HOST_UID" --gid "$HOST_GID"
-           --unshare-pid --proc /proc --die-with-parent --tmpfs /dev/input)
+  local steam=0; [[ -e $d/steam ]] && steam=1
+  local a=(--dev-bind / / --unshare-user --uid "$HOST_UID" --gid "$HOST_GID" --die-with-parent --tmpfs /dev/input)
+  ((steam)) || a+=(--unshare-pid --proc /proc)
+  [[ -n $RESOLV ]] && a+=(--ro-bind "$RESOLV" "$(realpath /etc/resolv.conf)")
   [[ $HOSTNET == 1 ]] || a+=(--unshare-net)
   # Only this player's controller is visible: its evdev node, joystick node and hidraw.
   [[ -n $PAD_EV ]] && a+=(--dev-bind "$PAD_EV" "$PAD_EV")
@@ -80,10 +103,14 @@ start_instance() {
   fi
   echo go >&"$w"; exec {w}>&-
 
-  # bwrap's init is $pid; its first child is gamescope (or the game). The compositor sees that pid.
+  # With a PID namespace, bwrap's init is $pid and its first child is gamescope (or the game);
+  # without one, $pid is gamescope itself. The compositor sees that pid.
   t=0; local gs=
-  until gs=$(pgrep -P "$pid" | head -1) && [[ -n $gs ]]; do sleep 0.1; ((++t < 100)) || break; done
-  echo "${gs:-0}" > "$RUN/gs.$i"
+  if ((steam)); then gs=$pid
+  else until gs=$(pgrep -P "$pid" | head -1) && [[ -n $gs ]]; do sleep 0.1; ((++t < 100)) || break; done
+  fi
+  # Written whole (via rename), so nucleus-linux never reads it half-written.
+  echo "${gs:-0}" > "$RUN/gs.$i.tmp" && mv "$RUN/gs.$i.tmp" "$RUN/gs.$i"
 }
 
 for ((i = 1; i <= N; i++)); do
