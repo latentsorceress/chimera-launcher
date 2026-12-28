@@ -20,7 +20,7 @@ const overlays = [];
 
 // ---------------------------------------------------------------- bits of UI
 const glyph = (b) => {
-  const k = { a: 'A', b: 'B', x: 'X', y: 'Y', start: 'START', select: 'SELECT', guide: 'GUIDE', lb: 'LB', rb: 'RB', dpad: '✥' }[b] || b;
+  const k = { a: 'A', b: 'B', x: 'X', y: 'Y', start: '☰ MENU', select: '⧉ VIEW', lb: 'LB', rb: 'RB', dpad: '✥' }[b] || b;
   return `<span class="btn-glyph ${b}${k.length > 1 ? ' wide' : ''}">${k}</span>`;
 };
 const hint = (b, text) => `<span class="hint"${typeof b === 'string' && b !== 'dpad' ? ` data-btn="${b}"` : ''}>${[].concat(b).map(glyph).join('')} ${esc(text)}</span>`;
@@ -81,7 +81,7 @@ const library = {
     const add = `<div class="tile add" data-f="${S.games.length}"><div class="art"><span class="plus">+</span><span>Get games</span></div><div class="label">From the Nucleus hub</div></div>`;
     return header() + `<div class="focus-info" id="finfo"></div><main><div class="scroll"><div class="grid">${tiles}${add}</div>
       ${S.gamesLoaded && !S.games.length ? '<p class="empty">No games yet. Pick <b>Get games</b> to download a game script from the Nucleus hub.</p>' : ''}</div></main>` +
-      footer(hint('a', 'Open'), hint('dpad', 'Move'), hint('start', 'Menu'));
+      footer(hint('a', 'Open'), hint('dpad', 'Move'), hint('start', 'Options'));
   },
   focusKey: () => String(S.lib),
   setFocus(k) { S.lib = Number(k); },
@@ -249,11 +249,11 @@ const session = {
     const ended = s.state === 'ended';
     const bottom = ended
       ? `<div>${s.exit && s.exit.error ? `<div class="errbox">${esc(s.exit.error)}</div>` : ''}<div class="menu" style="margin-top:1rem"><div class="row primary" data-f="0"><span class="name">Back to ${esc(s.game)}</span></div></div></div>`
-      : `<div class="endhint">${s.state === 'stopping' ? 'Closing the game windows…' : `To end the session, hold ${glyph('select')} + ${glyph('start')} or ${glyph('guide')} on any controller for 2 seconds`}</div>`;
+      : `<div class="endhint">${s.state === 'stopping' ? 'Closing the game windows…' : `To end the session, hold ${glyph('select')} + ${glyph('start')} together on any controller for 2 seconds`}</div>`;
     return `<main><div class="session"><div><h2>${esc(s.game)}</h2></div>
       <div class="state ${cls}"><span class="dot"></span>${esc(text)}</div>
       <div class="log">${lines}</div>${bottom}</div></main>` +
-      footer(ended ? hint('a', 'Continue') : s.state === 'running' ? hint('y', 'End session now') : '');
+      footer(ended ? hint('a', 'Continue') : s.state === 'running' ? hint('y', 'End session now (keyboard or mouse only)') : '');
   },
   focusKey: () => '0',
   setFocus() {},
@@ -528,7 +528,12 @@ function input(pad, raw, down) {
     tick(380);
   } else if (down) press(pad, raw);
 }
+// Controllers are read straight from their devices, so this page hears them while the game has focus.
+// During a session those presses belong to the game: Y, up, A here would end it. Controllers end a
+// session by the hold combo instead (lib/gui.js); mouse and keyboard only arrive when this page has focus.
+const padsBelongToGame = () => !!S.session && S.session.state !== 'ended';
 function press(pad, btn) {
+  if (pad !== 'mouse' && pad !== 'keyboard' && padsBelongToGame()) return;
   const top = overlays[overlays.length - 1];
   const target = top || SCREENS[S.screen];
   try { const r = target.onButton(pad, btn); if (r && r.catch) r.catch((e) => toast(e.message, 'error')); }
