@@ -1,10 +1,49 @@
 # nucleus-linux
 
-Runs [Nucleus Co-op](https://github.com/SplitScreen-Me/splitscreenme-nucleus) handlers on Linux, so that hub.splitscreen.me games can be played split-screen without Windows.
+**An unofficial Linux frontend for [Nucleus Co-op](https://github.com/SplitScreen-Me/splitscreenme-nucleus).**
 
-The tool downloads handler scripts from the hub as they are and runs their JavaScript through a Linux implementation of the Nucleus handler API. It then starts one sandboxed Proton instance per player. Each instance gets its own window, controller, save folder and LAN address.
+> [!IMPORTANT]
+> **This project only builds upon the existing Nucleus Co-op. It is just a Linux frontend, not a new split-screen tool and not a replacement for Nucleus.**
+>
+> * The idea, the design, the handler format and the way games are split into instances all come from **Nucleus Co-op**.
+> * The per-game support comes from the **handlers** written by the Nucleus community and published on [hub.splitscreen.me](https://hub.splitscreen.me). This project does not write or host any.
+> * What this project adds is the Linux side: it reads those handlers and does on Linux, with Proton and sandboxes, what Nucleus does on Windows.
+>
+> **On Windows, use the original [Nucleus Co-op](https://github.com/SplitScreen-Me/splitscreenme-nucleus).** Without Nucleus and its handler authors, this project would do nothing at all.
 
-It has a controller-only fullscreen GUI, made for playing through Sunshine and Moonlight, and a command-line interface.
+This project is not made, endorsed or supported by the Nucleus Co-op team. **Please don't report problems you have here to them or to the handler authors**, unless the same problem happens with Nucleus on Windows.
+
+## What comes from where
+
+| Part | Comes from |
+|---|---|
+| Concept, handler format and API, instancing method | [Nucleus Co-op](https://github.com/SplitScreen-Me/splitscreenme-nucleus) |
+| Game handlers and their assets | Their authors, downloaded unmodified from [hub.splitscreen.me](https://hub.splitscreen.me) when you install one |
+| Goldberg Steam emulator | The build shipped in the Nucleus repository, downloaded from there at a pinned commit |
+| Running Windows games | [Proton](https://github.com/ValveSoftware/Proton) / [GE-Proton](https://github.com/GloriousEggroll/proton-ge-custom), through [umu-launcher](https://github.com/Open-Wine-Components/umu-launcher) |
+| Windows, sandboxes | [gamescope](https://github.com/ValveSoftware/gamescope), [bubblewrap](https://github.com/containers/bubblewrap) |
+| **This repository** | The Linux implementation of the handler API, the launcher that ties the parts above together, and the GUI |
+
+This repository does not contain Nucleus itself, any handlers, emulator files or games.
+
+## What it does
+
+It downloads handlers from the hub as they are and runs their JavaScript through a Linux implementation of the Nucleus handler API. It then starts one sandboxed Proton instance per player, each with its own window, controller, save folder and LAN address.
+
+It has a fullscreen GUI that works entirely with controllers, on the PC itself or streamed through Sunshine and Moonlight, and a command-line interface.
+
+## Contents
+
+* [Requirements](#requirements)
+* [Installation](#installation)
+* [Quick start](#quick-start)
+* [GUI](#gui-controller-first-mouse-and-keyboard-work-too)
+* [Command line](#command-line)
+* [Game notes](#game-notes)
+* [Troubleshooting](#troubleshooting)
+* [How it works](#how-it-works)
+* [Status](#status) and [what is not supported](#not-supported-yet)
+* [Credits](#credits)
 
 ## Requirements
 
@@ -15,9 +54,53 @@ It has a controller-only fullscreen GUI, made for playing through Sunshine and M
 * gamescope (optional; use `--no-gamescope` without it)
 * KDE Plasma (optional; on Plasma the windows are tiled automatically)
 * For the GUI: Chromium (or Firefox) and python3
-* The games themselves, installed normally through Steam (any library) or anywhere else with `--game-path`
+* The games themselves, which you must own, installed normally through Steam (any library) or anywhere else with `--game-path`
 
-## Usage
+## Installation
+
+There is nothing to build and there are no node packages to install. Clone the repository and put the command on your `PATH`:
+
+```sh
+git clone git@gitlab.com:latentsorceress/nucleus-linux.git
+ln -s "$PWD/nucleus-linux/bin/nucleus-linux" ~/.local/bin/nucleus-linux
+```
+
+## Quick start
+
+1. Install the game through Steam and connect the controllers.
+2. Run `nucleus-linux gui`.
+3. Choose **Get games**, find your game and download its handler.
+4. Open the game, press **A** on each controller to join, then start it.
+5. To end the session, hold **View + Menu** for 2 seconds on any controller.
+
+## GUI (controller first; mouse and keyboard work too)
+
+```sh
+nucleus-linux gui            # fullscreen, driven entirely by gamepads
+nucleus-linux gui --windowed # in a normal resizable window (or set NL_WINDOWED=1)
+nucleus-linux sunshine-app   # add "Nucleus Co-op" to Sunshine's app list (backs up apps.json first)
+```
+
+After `sunshine-app`, restart Sunshine once so that it re-reads its app list. Launching "Nucleus Co-op" from Moonlight then opens the GUI. Quitting the app in Moonlight ends any running session and closes the GUI.
+
+| Screen | Controls |
+|---|---|
+| **Library**: your installed games, with cover art | A opens a game, Menu (Start) opens the options (reload, exit) |
+| **Game lobby** | Everyone presses **A on their own controller** to join, in player order. One person can play with the keyboard and mouse instead: pick **Keyboard & mouse player** or click the empty join slot. B leaves (player 1's B goes back). The d-pad changes the handler's options, which player uses your Steam account, the screen split, private LAN or real network, and Proton game fixes. Start starts the game. Settings are remembered per game. |
+| **Get games**: the hub's most-downloaded handlers | Y searches with an on-screen keyboard, A shows details and downloads |
+| **Find the game folder** (when a game isn't found automatically) | A opens a folder, X goes up, LB/RB jump between home, Steam libraries and drives, Y uses the current folder |
+| **Session** | **Hold View + Menu together (Select + Start on other controllers) for 2 seconds on any controller to end the session.** This works while the games have focus. All other controller input goes to the games only. |
+
+Details:
+
+* The GUI reads the controllers directly from `/dev/input` (never grabbing them), so each "A to join" press identifies the exact device that player's sandbox gets.
+* Moonlight controllers are virtual devices created by Sunshine (`libvirtualhid`). Virtual pads are normally skipped because Steam Input's would duplicate real ones, but Sunshine's are kept, and so are Bluetooth LE controllers (such as Xbox Wireless), which BlueZ also creates as virtual `uhid` devices. Set `NL_VIRTUAL_PADS=all` to keep every virtual pad, or `none` to drop them all.
+* Paired Bluetooth gamepads are marked trusted automatically (when `gui` starts, every 15 s while it runs, and when `play` starts), so they reconnect by themselves when switched on.
+* The page is a local web server (`lib/gui.js`) shown in a Chromium `--kiosk` app window. `NL_BROWSER` picks another browser, and `NL_GUI_PORT` fixes the port. A session runs `nucleus-linux play` with `--pad` set for each joined player. On KDE, the GUI window is kept below the game windows while a session runs and brought back afterwards.
+* Mouse: hovering focuses, left click is A, right click (or a click outside a dialog) is B, and the button hints at the bottom can be clicked. The pointer hides again on controller input.
+* Keyboard: arrow keys, Enter (A), Esc (B), X, Y, Tab (Start). The on-screen keyboard also takes typing.
+
+## Command line
 
 ```sh
 nucleus-linux search borderlands          # find handlers on the hub
@@ -46,34 +129,26 @@ Useful `play` flags:
 
 To end a session, close the windows or press Ctrl+C.
 
-## GUI (controller first; mouse and keyboard work too)
+## Game notes
 
-```sh
-nucleus-linux gui            # fullscreen, driven entirely by gamepads
-nucleus-linux gui --windowed # in a normal resizable window (or set NL_WINDOWED=1)
-nucleus-linux sunshine-app   # add "Nucleus Co-op" to Sunshine's app list (backs up apps.json first)
-```
+### Halo: The Master Chief Collection
 
-After `sunshine-app`, restart Sunshine once so that it re-reads its app list. Launching "Nucleus Co-op" from Moonlight then opens the GUI. Quitting the app in Moonlight ends any running session and closes the GUI.
+* Both copies start with **Settings > Network** on **LAN**. Halo itself always starts on Xbox Live and does not save this choice, so the value is changed in each player's temporary copy of the program (`lib/game-patches.js`), never in your install. The menu setting still works.
+* To play together, press **X** for the roster, choose the other player under **LAN Players**, then **Join Player**.
+* If a game update moves that code, the patch is skipped and the log says so. Choose LAN by hand in every window then.
+* Known problem: with `--steam-player` (or **Your Steam account** in the GUI), that player's copy has closed itself shortly after starting. The cause is not known yet.
 
-| Screen | Controls |
-|---|---|
-| **Library**: your installed games, with cover art | A opens a game, Start opens the menu (reload, exit) |
-| **Game lobby** | Everyone presses **A on their own controller** to join, in player order. One person can play with the keyboard and mouse instead: pick **Keyboard & mouse player** or click the empty join slot. B leaves (player 1's B goes back). The d-pad changes the handler's options, which player uses your Steam account, the screen split, private LAN or real network, and Proton game fixes. Start starts the game. Settings are remembered per game. |
-| **Get games**: the hub's most-downloaded handlers | Y searches with an on-screen keyboard, A shows details and downloads |
-| **Find the game folder** (when a game isn't found automatically) | A opens a folder, X goes up, LB/RB jump between home, Steam libraries and drives, Y uses the current folder |
-| **Session** | **Hold Select + Start, or the Guide button, for 2 seconds on any controller to end the session.** This works while the games have focus. |
+## Troubleshooting
 
-How it works:
-
-* The GUI reads the controllers directly from `/dev/input` (never grabbing them), so each "A to join" press identifies the exact device that player's sandbox gets.
-* Moonlight controllers are virtual devices created by Sunshine (`libvirtualhid`). Virtual pads are normally skipped because Steam Input's would duplicate real ones, but Sunshine's are kept, and so are Bluetooth LE controllers (such as Xbox Wireless), which BlueZ also creates as virtual `uhid` devices. Set `NL_VIRTUAL_PADS=all` to keep every virtual pad, or `none` to drop them all.
-* Paired Bluetooth gamepads are marked trusted automatically (when `gui` starts, every 15 s while it runs, and when `play` starts), so they reconnect by themselves when switched on.
-* The page is a local web server (`lib/gui.js`) shown in a Chromium `--kiosk` app window. `NL_BROWSER` picks another browser, and `NL_GUI_PORT` fixes the port. A session runs `nucleus-linux play` with `--pad` set for each joined player. On KDE, the GUI window is kept below the game windows while a session runs and brought back afterwards.
-* Mouse: hovering focuses, left click is A, right click (or a click outside a dialog) is B, and the button hints at the bottom can be clicked. The pointer hides again on controller input.
-* Keyboard: arrow keys, Enter (A), Esc (B), X, Y, Tab (Start). The on-screen keyboard also takes typing.
+* **Logs:** the GUI writes one log per session to `~/.local/share/nucleus-linux/logs/` and keeps the last 20. The last line says what ended the session: a controller, the menu, or the games by themselves. Controller disconnects are listed too.
+* **A session does not end with View + Menu:** hold both on the *same* controller for the full 2 seconds. The log lists each press, and says when they were let go too early.
+* **Lag or stuck input with Bluetooth controllers:** try USB cables first. A weak Bluetooth link looks just like a slow game.
+* **A game hangs while it starts for the first time:** try `--no-protonfixes`.
+* **Players can't find each other:** use the private LAN (the default), not `--host-network`.
 
 ## How it works
+
+Each part follows what Nucleus does on Windows:
 
 | Nucleus on Windows | nucleus-linux |
 |---|---|
@@ -89,7 +164,7 @@ How it works:
 ## Status
 
 * All 600 most-downloaded hub handlers load and run their setup code without errors.
-* **Halo MCC:** 2 players, end to end. Both instances run in separate sandboxes and network namespaces, are tiled by KWin, and shut down cleanly. The game install was untouched.
+* **Halo MCC:** 2 players, end to end. Both instances run in separate sandboxes and network namespaces, are tiled by KWin, and shut down cleanly. Finding and joining each other over the private LAN works. The game install was untouched.
 * **Borderlands 2:** 2 players with `--no-protonfixes` (the PhysX fix hangs under Wine). Both instances loaded in separate sandboxes, with separate Goldberg identities. Gameplay and LAN join are not yet verified.
 * **Portal 2:** prepares correctly (`--dry-run`) but has not been launched.
 * **Fallout: New Vegas:** the hub handler is for the NV Multiplayer mod, which must be installed first. The tool says so.
@@ -108,3 +183,15 @@ Other gaps:
 * Only one keyboard and mouse player. Multiple keyboards and mice aren't routed yet.
 * Games without `steam_api*.dll` (e.g. Portal 2) don't get Goldberg. Nucleus behaves the same way. Such games then try to reach the real Steam client from inside the sandbox, which may not work.
 * Handlers that rely on Windows-only tools (`.bat` files, AutoHotkey) may only partly work.
+
+## Credits
+
+All credit for split-screen on PC the Nucleus way goes to the people behind it:
+
+* The [Nucleus Co-op](https://github.com/SplitScreen-Me/splitscreenme-nucleus) developers and contributors, and [splitscreen.me](https://www.splitscreen.me). Nucleus Co-op is licensed under the GPL-3.0.
+* Every handler author on [hub.splitscreen.me](https://hub.splitscreen.me). The GUI and `nucleus-linux search` show who made each handler.
+* The authors of the Goldberg Steam emulator, Proton, GE-Proton, umu-launcher, gamescope, bubblewrap and Wine.
+
+If you like what this does, please support Nucleus Co-op and the handler authors.
+
+Game names and trademarks belong to their owners. This project is not affiliated with them, with Valve or with Microsoft.
