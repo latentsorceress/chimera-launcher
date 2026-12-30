@@ -20,7 +20,7 @@ Your own go in `~/.config/nucleus-linux/fixes/`, in the same form; the app makes
 
 `scripts/`: `# Title: ...` and `# About: ...` in the first lines are shown in the menu. A script gets `NL_GAME`, `NL_GAME_DIR`, `NL_GAME_EXE`, `NL_STEAM_ID`, `NL_PLAYER` (`own` or a number), `NL_PREFIX` (the Wine prefix), `NL_USER_DIR` (the Windows user folder in it) and `NL_SAVES`. `WINEPREFIX`, `GAMEID` and `PROTONPATH` are set as well, so `umu-run` works on the same prefix.
 
-`saves/<name>/save.json` can hold a `title` and an `about` for the menu.
+`saves/<name>/save.json` can hold a `title` and an `about` for the menu. For a save by someone else, add where it is from (`source`) and what its author allows (`permission`).
 
 `index.js`:
 

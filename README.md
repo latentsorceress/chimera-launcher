@@ -163,7 +163,7 @@ The **Saves** tab on the main screen (press RB), **Saves** on a game's page, `nu
 * **Export** saves. All exports go to one place, `~/Game Saves`, with a folder for each game and the player and date in the name. Change the place under **Settings → Folder for exported saves**, or pick another folder or a USB stick for one export.
 * **Add someone's saves** from your exports, a folder or a USB stick.
 * **Set up players before the first start**: a player who is **Not set up yet** gets their Wine prefix when you pick them, so saves can be copied in before the game was ever started. The first time can take a few minutes; B stops it.
-* **Start fresh**: no saves, so the player begins a new game. Settings stay.
+* **Delete all saves**: removes every save a player has, so they begin a new game. Settings stay, and a copy is kept under **Earlier copies**, where it can be deleted too.
 
 Every set of saves is marked **Steam** or **Not Steam**. Steam saves are only copied to players, never changed.
 
@@ -216,7 +216,7 @@ Everything special about one game is in one folder, `Name (Year)`, in [`fixes/`]
 
 **A game's page > Fixes** shows them:
 
-* **Saves to add:** adds a save to a player or to your own game. The saves that are there stay, and a player's are also kept under **Earlier copies**. **Keep a save here…** puts one of a player's, your own or a folder's saves in the game's folder. Skyrim comes with one from shortly before you choose your appearance, which needs only the base game.
+* **Saves to add:** adds a save to a player or to your own game. The saves that are there stay, and a player's are also kept under **Earlier copies**. **Keep a save here…** puts one of a player's, your own or a folder's saves in the game's folder. Skyrim comes with one from shortly before you choose your appearance, which needs only the base game. It is [this save from Nexus Mods](https://www.nexusmods.com/skyrim/mods/41998), whose author allows any use of it as long as it is free.
 * **Scripts:** runs a `.sh`, `.py` or `.js` file for the player you pick, and shows what it says. **Add a script…** copies one into the folder. Scripts can do anything you can do, so only add ones you trust.
 
 ## Game notes

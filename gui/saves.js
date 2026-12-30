@@ -151,7 +151,7 @@ function placeMenu(p) {
     const sources = [...S.saves.data.people, ...S.saves.data.places.filter((x) => x.key !== p.key)].filter((x) => x.count);
     if (sources.length) items.unshift({ label: 'Play with other saves…', sub: `${S.saves.data.own === 'Steam' ? 'Your Steam saves' : 'Your own saves'}, someone's kept saves or another player's`, act: () => choose(`Which saves should ${p.label} use?`, '', sources.map((x) => ({ label: titleOf(x), of: x, sub: summary(x), act: () => pickCharacter(x, p) }))) });
     if (n > 1 && !p.unset) items.push({ label: 'Swap with another player', sub: 'When people change places', act: () => swapMenu(p) });
-    if (p.count) items.push({ label: 'Start fresh', sub: 'No saves, so this player begins a new game', danger: true, act: () => sure(`Start ${p.label} fresh?`, `${p.label} has: ${summary(p)}.\n${UNDO}`, 'Start fresh', () => savesDo('fresh', { key: p.key }, `${p.label} starts from the beginning`)) });
+    if (p.count) items.push({ label: 'Delete all saves', sub: 'This player then begins a new game', danger: true, act: () => sure(`Delete all of ${nameOf(p)}'s saves?`, `${p.label} has: ${summary(p)}.\nTheir game settings stay. ${p.person ? `${p.person}'s own set under People stays too. ` : ''}${UNDO} Delete that copy there too to remove them for good.`, 'Delete all saves', () => savesDo('fresh', { key: p.key }, `${p.label} has no saves now`)) });
   }
   if (p.count) items.push({ label: "Keep as someone's saves…", sub: 'Under their name, to use at any player later', act: () => keepAs(p) },
     ...exportItems(p));
