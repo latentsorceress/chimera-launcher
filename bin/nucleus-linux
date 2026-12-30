@@ -13,6 +13,9 @@ function usage() {
   nucleus-linux search [TEXT]            find handlers on hub.splitscreen.me
   nucleus-linux install ID|TEXT          download a handler (hub id, or the top search hit)
   nucleus-linux list                     installed handlers
+  nucleus-linux detect                   games found on this PC, and handlers for them
+  nucleus-linux solo NAME                set up a found game for solo split screen (separate games
+                                         side by side, no handler needed), then play it
   nucleus-linux options GAME             the handler's options and their values
   nucleus-linux pads                     connected gamepads, in player order
   nucleus-linux play GAME [options]      start a split-screen session
@@ -87,6 +90,20 @@ function parsePlay(args) {
     case 'list':
       for (const h of session.installedHandlers()) console.log(`${h.id}  ${h.game}  -  ${h.title} v${h.version}`);
       break;
+    case 'detect': {
+      const library = require('../lib/library');
+      const index = await library.hubIndex();
+      for (const g of library.detect()) console.log(`${g.source.padEnd(7)} ${g.name}${g.exe ? '' : '  (no Windows program)'}${library.handlersFor(g, index).map((h) => `\n          handler ${h.id}  ${h.title}`).join('')}`);
+      break;
+    }
+    case 'solo': {
+      const want = args.join(' ').toLowerCase(), all = require('../lib/library').detect().filter((g) => g.exe);
+      const g = want && (all.find((x) => x.name.toLowerCase() === want) || all.find((x) => x.name.toLowerCase().includes(want)));
+      if (!g) throw new Error('no such game found (see: nucleus-linux detect)');
+      const m = require('../lib/solo').create(g);
+      log(`ready: ${m.game}, program ${m.exe}. Next: nucleus-linux play ${m.id}`);
+      break;
+    }
     case 'options': {
       const m = session.findInstalled(args.join(' '));
       if (!m) throw new Error('no such installed handler');

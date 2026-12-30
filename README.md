@@ -38,6 +38,8 @@ It has a fullscreen GUI that works entirely with controllers, on the PC itself o
 * [Installation](#installation)
 * [Quick start](#quick-start)
 * [GUI](#gui-controller-first-mouse-and-keyboard-work-too)
+* [Finding games and settings](#finding-games-and-settings)
+* [Solo split screen](#solo-split-screen)
 * [Saves](#saves)
 * [Command line](#command-line)
 * [Game notes](#game-notes)
@@ -100,7 +102,7 @@ After `sunshine-app`, restart Sunshine once so that it re-reads its app list. La
 |---|---|
 | **Library**: your installed games, with cover art | A opens a game, Menu (Start) opens the options (reload, exit) |
 | **Saves** tab: the [save manager](#saves) | RB opens it from the library, LB or B goes back to the games, A opens a game's saves |
-| **Game lobby** | Everyone presses **A on their own controller** to join, in player order. One person can play with the keyboard and mouse instead: pick **Keyboard & mouse player** or click the empty join slot. B leaves (player 1's B goes back). The d-pad changes the handler's options, which player uses your Steam account, the screen split, private LAN or real network, and Proton game fixes. Start starts the game. Settings are remembered per game. |
+| **Game lobby** | Everyone presses **A on their own controller** to join, in player order. One person can play with the keyboard and mouse instead: pick **Keyboard & mouse player** or click the empty join slot. B leaves (player 1's B goes back). The d-pad changes the handler's options, the screen split, private LAN or real network, and Proton game fixes. Start starts the game. Settings are remembered per game. |
 | **Get games**: the hub's most-downloaded handlers | Y searches with an on-screen keyboard, A shows details and downloads |
 | **Find the game folder** (when a game isn't found automatically) | A opens a folder, X goes up, LB/RB jump between home, Steam libraries and drives, Y uses the current folder |
 | **Session** | **Hold View + Menu together (Select + Start on other controllers) for 2 seconds on any controller to end the session.** This works while the games have focus. All other controller input goes to the games only. |
@@ -114,24 +116,42 @@ Details:
 * Mouse: hovering focuses, left click is A, right click (or a click outside a dialog) is B, and the button hints at the bottom can be clicked. The pointer hides again on controller input.
 * Keyboard: arrow keys, Enter (A), Esc (B), X, Y, Tab (Start). The on-screen keyboard also takes typing.
 
+## Finding games and settings
+
+Under your games, the main screen lists other games **found on this PC**: in Steam, in Lutris and in your game folders. Games marked **Script** have a handler on the Nucleus hub; press A to download it. The rest can be played in [solo split screen](#solo-split-screen). The hub's list of handlers is downloaded once a day and compared on your PC, so the hub is not told which games you have. It covers the 600 most downloaded handlers; **Get games** searches all of them.
+
+**Menu → Settings** has the poster size (also X on the main screen), what to look in, and your game folders. By default those are a `Games` folder in your home folder and on each mounted drive. Handlers also look for their game in these folders.
+
+## Solo split screen
+
+For games without LAN play or a handler: everyone plays their own copy of the game side by side, with their own saves. Players don't see each other in the game. Choose a found game, then **Solo split screen**. Games that have a handler offer it on their page too.
+
+* The game's program is picked automatically. If the wrong one opens, such as a launcher, change **Game program** on the game's page.
+* Every solo game has its own Wine prefix per player. Files a game writes in its own folder are kept per player too, in `~/.local/share/nucleus-linux/content/`; your installed game is never changed.
+* The save manager looks for the saves in the players' folders after the first save. If it picked the wrong folder, change **Save folder** there. Saves that a game keeps in its own folder stay separate, but can't be moved in the save manager.
+* Each copy needs its own share of memory and graphics power.
+* Games with anti-cheat, online-only games and games with extra copy protection may not start this way. Native Linux versions are not supported; install the Windows version (in Steam: force Proton).
+
 ## Saves
 
 The **Saves** tab on the main screen (press RB), **Saves** on a game's page, `nucleus-linux saves`, or the portable `nucleus-saves-x86_64.AppImage` opens the save manager. It works with controllers only, and uses the same players and games as the GUI. For each game you can:
 
-* **Play with other saves**: give a player the saves from your own game, from another player or from a person. In Skyrim you can pick one character.
+* **Play with other saves**: give a player your Steam saves, another player's or a person's. In Skyrim you can pick one character.
 * **Swap** two players' saves, for when people change places.
 * **Keep** saves under a person's name, and give them to any player later. Their latest progress is put back in their set when someone else takes their place in the save manager.
 * **Add someone's saves** from a folder or USB stick, and copy saves to one.
 * **Start fresh**: no saves, so the player begins a new game. Settings stay.
-* **Copy progress to your own game**: files are added, and only files with the same name are replaced.
+
+Every set of saves is marked **Steam** or **Not Steam**. Steam saves are only copied to players, never changed.
 
 Details:
 
+* Starting a game gives a new player your own settings, but no saves: those are only copied here.
 * Whatever is about to be replaced is first kept under **Earlier copies**, where it can be put back. These copies stay until you delete them. They and people's saves are in `~/.local/share/nucleus-linux/saves/`.
 * Nothing is changed while a game that uses those saves is running.
 * Folders named after a Steam ID (Borderlands 2, Halo) are renamed for the player who gets them. A game that also checks the ID inside the file may still refuse it.
 * Saves come from the folder the handler names. Need for Speed: Most Wanted's handler names none, so it is listed in `lib/saves.js`; other such games can't be managed.
-* For games that save through Steam Cloud (Portal 2, Halo), your own saves can be copied to a player but are never changed.
+* Portal 2's Steam saves are not found yet: Steam keeps them in the game's folder, not in its cloud folder.
 * A player shows up once they have played with nucleus-linux.
 
 ## Command line
@@ -170,7 +190,7 @@ To end a session, close the windows or press Ctrl+C.
 * Both copies start with **Settings > Network** on **LAN**. Halo itself always starts on Xbox Live and does not save this choice, so the value is changed in each player's temporary copy of the program (`lib/game-patches.js`), never in your install. The menu setting still works.
 * To play together, press **X** for the roster, choose the other player under **LAN Players**, then **Join Player**.
 * If a game update moves that code, the patch is skipped and the log says so. Choose LAN by hand in every window then.
-* Known problem: with `--steam-player` (or **Your Steam account** in the GUI), that player's copy has closed itself shortly after starting. The cause is not known yet.
+* Known problem: with `--steam-player`, that player's copy has closed itself shortly after starting. The cause is not known yet.
 
 ### Skyrim Together Reborn
 

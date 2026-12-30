@@ -39,7 +39,7 @@ function choose(title, text, items) {
   const o = {
     focus: 0,
     render: () => `<div class="dialog list" style="width:min(44rem,92vw)"><h2>${esc(title)}</h2>${text ? `<div class="body">${esc(text)}</div>` : ''}
-      <div class="menu">${items.map((it, i) => `<div class="row${it.danger ? ' danger' : ''}" data-f="${i}"><span class="name">${esc(it.label)}${it.sub ? `<small>${esc(it.sub)}</small>` : ''}</span></div>`).join('')}</div>
+      <div class="menu">${items.map((it, i) => `<div class="row${it.danger ? ' danger' : ''}" data-f="${i}"><span class="name">${esc(it.label)}${it.of ? badge(it.of) : ''}${it.sub ? `<small>${esc(it.sub)}</small>` : ''}</span></div>`).join('')}</div>
       <div style="display:flex;gap:1.4rem;color:var(--dim);font-size:0.85rem">${hint('a', 'Select')}${hint('b', 'Back')}</div></div>`,
     focusKey: () => String(o.focus),
     setFocus(k) { o.focus = Number(k); },
@@ -62,21 +62,25 @@ const askName = (title, start, act) => openKeyboard(title, start, (t) => {
 const players = () => S.saves.data.places.filter((p) => p.key !== 'own');
 const UNDO = 'The current saves are kept under Earlier copies, so this can be undone.';
 
-// Copy saves to a player or to the user's own game: whose, then (Skyrim) which character.
+// Steam or not is said for every set of saves. Only the user's own can be Steam's.
+const isSteam = (p) => p.key === 'own' && p.label === 'Steam';
+const badge = (p) => `<span class="tag ${isSteam(p) ? 'steam' : 'nosteam'}">${isSteam(p) ? 'Steam' : 'Not Steam'}</span>`;
+const titleOf = (p) => (p.key === 'own' ? `${p.label} saves` : nameOf(p));
+
+// Copy saves to a player: whose, then (Skyrim) which character.
 function giveMenu(from) {
-  const targets = S.saves.data.places.filter((t) => t.key !== from.key && !(t.key === 'own' && t.readOnly));
-  choose(`Copy ${from.label}'s saves to…`.replace("Your own game's", 'your own'), '', targets.map((t) => ({ label: nameOf(t), sub: summary(t), act: () => pickCharacter(from, t) })));
+  const targets = S.saves.data.places.filter((t) => t.key !== from.key && t.key !== 'own');
+  choose(from.key === 'own' ? `Copy ${from.label} saves to…` : `Copy ${from.label}'s saves to…`, from.key === 'own' ? `The ${from.label} saves themselves are not changed.` : '', targets.map((t) => ({ label: nameOf(t), of: t, sub: summary(t), act: () => pickCharacter(from, t) })));
 }
 function pickCharacter(from, to) {
   if (from.characters.length < 2) return confirmGive(from, to);
-  choose('Which character?', `“Continue” loads the newest save, so pick one character if ${to.key === 'own' ? 'you only want that one' : `${to.label} should play as them`}.`, [
+  choose('Which character?', `“Continue” loads the newest save, so pick one character if ${to.label} should play as them.`, [
     ...from.characters.map((c) => ({ label: c.name, sub: `${plural(c.count, 'save')} · newest ${when(c.newest)}`, act: () => confirmGive(from, to, c) })),
     { label: 'All of them', sub: plural(from.count, 'save'), act: () => confirmGive(from, to) }]);
 }
 function confirmGive(from, to, c) {
   const what = c ? `${c.name}'s saves` : 'the saves';
-  const act = () => savesDo('give', { from: from.key, to: to.key, character: c && c.id }, `${to.label === 'Your own game' ? 'Your own game' : to.label} now has ${what} from ${from.label === 'Your own game' ? 'your own game' : from.label}`);
-  if (to.key === 'own') return sure('Add to your own game?', `This adds ${what} from ${from.label} to the game you play without Nucleus. Your other saves stay. A save with the same name is replaced; it is kept under Earlier copies.`, 'Add them', act);
+  const act = () => savesDo('give', { from: from.key, to: to.key, character: c && c.id }, `${to.label} now has ${what} from ${from.label}`);
   if (!to.count) return act();
   sure(`Replace ${nameOf(to)}'s saves?`, `${to.label} has: ${summary(to)}.\n${to.person ? `${to.person}'s latest progress is saved to their own set first. ` : ''}${UNDO}`, 'Replace them', act);
 }
@@ -104,17 +108,17 @@ const addPerson = () => pickFolder({ title: "Find the folder with their saves", 
 
 function placeMenu(p) {
   const n = players().length, items = [];
-  if (p.count) items.push({ label: 'Copy these saves to…', sub: p.key === 'own' ? 'Continue your existing save as one of the players' : 'Another player, or your own game', act: () => giveMenu(p) });
+  if (p.count && players().some((x) => x.key !== p.key)) items.push({ label: p.key === 'own' ? 'Copy to a player…' : 'Copy to another player…', sub: p.key === 'own' ? `Continue your ${p.label} save as one of the players` : '', act: () => giveMenu(p) });
   if (p.key !== 'own') {
     const sources = [...S.saves.data.people, ...S.saves.data.places.filter((x) => x.key !== p.key)].filter((x) => x.count);
-    if (sources.length) items.unshift({ label: 'Play with other saves…', sub: "Someone's kept saves, your own game's or another player's", act: () => choose(`Which saves should ${p.label} use?`, '', sources.map((x) => ({ label: nameOf(x), sub: summary(x), act: () => pickCharacter(x, p) }))) });
+    if (sources.length) items.unshift({ label: 'Play with other saves…', sub: `${S.saves.data.own === 'Steam' ? 'Your Steam saves' : 'Your own saves'}, someone's kept saves or another player's`, act: () => choose(`Which saves should ${p.label} use?`, '', sources.map((x) => ({ label: titleOf(x), of: x, sub: summary(x), act: () => pickCharacter(x, p) }))) });
     if (n > 1) items.push({ label: 'Swap with another player', sub: 'When people change places', act: () => swapMenu(p) });
     if (p.count) items.push({ label: 'Start fresh', sub: 'No saves, so this player begins a new game', danger: true, act: () => sure(`Start ${p.label} fresh?`, `${p.label} has: ${summary(p)}.\n${UNDO}`, 'Start fresh', () => savesDo('fresh', { key: p.key }, `${p.label} starts from the beginning`)) });
   }
   if (p.count) items.push({ label: "Keep as someone's saves…", sub: 'Under their name, to use at any player later', act: () => keepAs(p) },
     { label: 'Copy to a folder or USB stick…', act: () => exportTo(p) });
   if (!items.length) return toast('There are no saves here yet');
-  choose(nameOf(p), summary(p), items);
+  choose(`${titleOf(p)}${isSteam(p) ? '' : ' · Not Steam'}`, summary(p), items);
 }
 function personMenu(p) {
   choose(p.label, `${summary(p)}${p.seat ? `\nNow at Player ${p.seat.slice(1)}. Newer progress there is saved here when someone else takes that place.` : ''}`, [
@@ -124,11 +128,15 @@ function personMenu(p) {
 }
 function backupsMenu() {
   choose('Earlier copies', 'Made automatically before anything is replaced.', S.saves.data.backups.map((b) => ({
-    label: `${b.of}${b.person && b.person !== b.of ? ` (${b.person})` : ''} · ${whenExact(b.at)}`, sub: `${b.why[0].toUpperCase()}${b.why.slice(1)} · ${summary(b)}`,
+    label: `${b.of}${b.person && b.person !== b.of ? ` (${b.person})` : ''} · ${whenExact(b.at)}`, of: b, sub: `${b.why[0].toUpperCase()}${b.why.slice(1)} · ${summary(b)}`,
     act: () => choose(`${b.of}, ${whenExact(b.at)}`, summary(b), [
-      { label: `Put back to ${b.of === 'Your own game' ? 'your own game' : b.of}`, act: () => sure('Put this copy back?', `It replaces the saves there now${b.of === 'Your own game' ? ' that have the same names' : ''}. ${UNDO}`, 'Put it back', () => savesDo('restore', { key: b.key }, 'The earlier copy is back')) },
+      { label: `Put back to ${b.of}`, act: () => sure('Put this copy back?', `It replaces the saves there now. ${UNDO}`, 'Put it back', () => savesDo('restore', { key: b.key }, 'The earlier copy is back')) },
       { label: 'Delete this copy', danger: true, act: () => sure('Delete this copy?', 'This cannot be undone.', 'Delete', () => savesDo('forget', { key: b.key }, 'The copy was deleted')) }]),
   })));
+}
+
+function folderMenu() {
+  choose('Where does this game keep its saves?', 'Found in the players\' folders. The likely one comes first.', S.saves.data.folders.map((rel) => ({ label: rel.split('/').pop(), sub: rel, act: () => savesDo('folder', { rel }, 'Save folder changed') })));
 }
 
 function savesItems() {
@@ -136,19 +144,21 @@ function savesItems() {
   if (!d || !d.supported) return [];
   const own = d.places.find((p) => p.key === 'own'), ps = players();
   return [
-    ...ps.map((p, i) => ({ title: i ? '' : 'Players', label: p.label, tag: p.person, sub: summary(p), act: () => placeMenu(p) })),
-    ...(own ? [{ title: 'Without Nucleus', label: own.label, sub: summary(own), act: () => placeMenu(own) }] : []),
-    ...d.people.map((p, i) => ({ title: i ? '' : 'People', label: p.label, tag: p.seat && `Player ${p.seat.slice(1)}`, sub: summary(p), act: () => personMenu(p) })),
+    ...ps.map((p, i) => ({ title: i ? '' : 'Players in Nucleus', label: p.label, of: p, tag: p.person, sub: summary(p), act: () => placeMenu(p) })),
+    own ? { title: 'Your own game', label: titleOf(own), of: own, sub: own.count ? `${summary(own)} · never changed from here` : 'None found for this game', act: () => placeMenu(own) }
+      : { title: 'Your own game', label: `${d.own} saves`, of: { key: 'own', label: d.own }, sub: 'None found for this game', act: () => toast(`No ${d.own === 'Steam' ? 'Steam saves' : 'saves of your own'} were found for this game`) },
+    ...d.people.map((p, i) => ({ title: i ? '' : 'People', label: p.label, of: p, tag: p.seat && `Player ${p.seat.slice(1)}`, sub: summary(p), act: () => personMenu(p) })),
     { title: d.people.length ? '' : 'People', label: "Add someone's saves…", sub: 'From a folder or a USB stick', act: addPerson },
+    ...(d.folders.length > 1 ? [{ title: 'Save folder', label: d.folder.split('/').pop(), sub: `${d.folder} · change it if these are not the saves`, act: folderMenu }] : []),
     ...(d.backups.length ? [{ title: 'Undo', label: 'Earlier copies', sub: plural(d.backups.length, 'copy').replace('copys', 'copies'), act: backupsMenu }] : []),
   ];
 }
 SCREENS.saves = {
   render() {
     const v = S.saves, items = savesItems();
-    const rows = items.map((it, i) => `${it.title ? `<p class="section-title">${esc(it.title)}</p>` : ''}<div class="row${v.busy ? ' disabled' : ''}" data-f="${i}"><span class="name">${esc(it.label)}${it.tag ? `<span class="tag">${esc(it.tag)}</span>` : ''}<small>${esc(it.sub)}</small></span></div>`).join('');
+    const rows = items.map((it, i) => `${it.title ? `<p class="section-title">${esc(it.title)}</p>` : ''}<div class="row${v.busy ? ' disabled' : ''}" data-f="${i}"><span class="name">${esc(it.label)}${it.tag ? `<span class="tag">${esc(it.tag)}</span>` : ''}${it.of ? badge(it.of) : ''}<small>${esc(it.sub)}</small></span></div>`).join('');
     const none = v.data && v.data.supported && !players().length ? '<p class="desc">The players show up here once this game has been started in Nucleus.</p>' : '';
-    const body = !v.data ? '<div class="spinner"></div>' : !v.data.supported ? "<p class=\"empty\">This game's script does not say where its saves are, so they can't be managed here.</p>" : `${none}<div class="menu">${rows}</div>`;
+    const body = !v.data ? '<div class="spinner"></div>' : !v.data.supported ? `<p class="empty">${v.data.solo ? 'No saves found yet. Play and save once, then they show up here.' : "This game's script does not say where its saves are, so they can't be managed here."}</p>` : `${none}<div class="menu">${rows}</div>`;
     return header(`${v.game.game} · Saves`) + `<main><div class="saves">${body}</div></main>` + footer(hint('a', 'Select'), hint('dpad', 'Move'), hint('b', 'Back'));
   },
   focusKey: () => String(S.saves.focus),
