@@ -1,0 +1,11 @@
+This save is not part of Chimera. It has to be downloaded once:
+
+  https://www.nexusmods.com/skyrim/mods/41998   (Files tab, "Save 1 - Prisoner")
+
+Then either
+  * in Chimera: Skyrim > Fixes > Inject Prisoner Save (Clean) > Choose the downloaded file, or
+  * put the .ess, or the .zip as it is, in this folder:
+
+  ~/.config/chimera-launcher/fixes/Skyrim Special Edition (2016)/saves/Inject Prisoner Save (Clean)/
+
+After that, "Add to..." puts it in a player's saves or your own. The name of the file does not matter.

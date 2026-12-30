@@ -61,7 +61,10 @@ function saveMenu(s) {
   const add = (t) => sure(`Add “${s.title}” to ${t.to === 'own' ? 'your own game' : t.label}?`,
     t.to === 'own' ? `It is added to your own ${t.sub} saves. None of those is changed or replaced.` : 'It is added to the saves that are there. They are also kept under Saves > Earlier copies.',
     'Add', () => fixesDo('inject', { save: s.id, id: t.id, to: t.to }, (r) => (r.added ? 'Added. Pick it under Load in the game' : 'It was there already')));
-  choose(s.title, s.about, [{ label: 'Add to…', act: () => pickTarget(`Add “${s.title}” to…`, 'The saves that are there stay.', add) },
+  const file = () => pickFolder({ title: 'Which file did you download?', start: S.fixes.data.downloads, files: [...new Set(['zip', '7z', 'rar', ...s.get])], use: (path) => fixesDo('download', { save: s.id, path }, 'The save is ready. Now add it to a player') });
+  if (s.missing) return choose(s.title, `${s.about}\n\nIt has to be downloaded once, from:\n${s.source}\n\nThen choose the file here, or put it in:\n${s.place}`, [{ label: 'Choose the downloaded file…', sub: 'As it is, no need to unpack it', act: file },
+    { label: 'Look again', sub: 'If you put it in the folder yourself', act: () => openFixes({ key: S.fixes.key, name: S.fixes.name }) }]);
+  choose(s.title, s.source ? `${s.about}\nFrom ${s.source}` : s.about, [{ label: 'Add to…', act: () => pickTarget(`Add “${s.title}” to…`, 'The saves that are there stay.', add) },
     ...(s.own ? [{ label: 'Remove', danger: true, act: () => sure(`Remove “${s.title}”?`, 'It is deleted from the fixes folder. Players who got it keep it.', 'Remove', () => fixesDo('remove', { kind: 'saves', item: s.id }, 'Removed')) }] : [])]);
 }
 function newSave() {
@@ -80,7 +83,7 @@ const newScript = () => pickFolder({ title: 'Which script?', files: ['sh', 'py',
 function fixesItems() {
   const d = S.fixes.data; if (!d) return [];
   return [
-    ...d.saves.map((s, i) => ({ title: i ? '' : 'Saves to add', label: s.title, sub: s.about, act: () => saveMenu(s) })),
+    ...d.saves.map((s, i) => ({ title: i ? '' : 'Saves to add', label: s.title, sub: s.missing ? 'Not downloaded yet · select to see where to get it' : s.about, act: () => saveMenu(s) })),
     { title: d.saves.length ? '' : 'Saves to add', label: 'Keep a save here…', sub: 'From a player, your own game or a folder', act: newSave },
     ...d.scripts.map((s, i) => ({ title: i ? '' : 'Scripts', label: s.title, sub: s.about, act: () => scriptMenu(s) })),
     { title: d.scripts.length ? '' : 'Scripts', label: 'Add a script…', sub: `A .sh, .py or .js file. It is copied to ${d.dir}/${d.folders[0] || 'the game’s name and year'}`, act: newScript },

@@ -132,7 +132,10 @@ function keepAs(p) {
 }
 // Exports go to one folder for all games (Settings), or to a folder picked now.
 const exportItems = (p) => [
-  { label: 'Export', sub: `To ${S.settings.exports}`, act: () => savesDo('export', { key: p.key }, (out) => `Exported to ${out}`) },
+  { label: 'Export', sub: `To ${S.settings.exports}`, act: () => {
+    const d = new Date(), day = [d.getFullYear(), d.getMonth() + 1, d.getDate()].map((n) => String(n).padStart(2, '0')).join('-');
+    askName('Name for this export', `${p.label}${p.person && p.person !== p.label ? ` (${p.person})` : ''} ${day}`, (name) => savesDo('export', { key: p.key, name }, (out) => `Exported to ${out}`));
+  } },
   { label: 'Export to another folder or USB stick…', act: () => pickFolder({ title: 'Export to which folder?', use: (path) => savesDo('export', { key: p.key, path }, (out) => `Exported to ${out}`) }) }];
 const nameImport = (path) => askName('Whose saves are these?', '', (name) => savesDo('import', { path, name }, (n) => `Added ${n}'s saves for ${S.saves.game.game}. Pick ${n} to give them to a player.`));
 function addPerson() {
@@ -141,6 +144,19 @@ function addPerson() {
   if (!exported.length) return pick();
   choose('Which saves?', `Exported to ${S.settings.exports}`, [...exported.map((e) => ({ label: e.label, sub: summary(e), act: () => nameImport(e.path) })),
     { label: 'Another folder or USB stick…', act: pick }]);
+}
+
+// This game's sets in the folder for exports: rename, delete, or give one to someone.
+function exportsMenu() {
+  const { exported } = S.saves.data;
+  const del = (es, what) => sure(`Delete ${what}?`, `${es.slice(0, 6).map((e) => `${e.label}: ${summary(e)}`).join('\n')}${es.length > 6 ? `\nand ${es.length - 6} more` : ''}\n\nThis cannot be undone. The saves players use now are not touched.`,
+    'Delete', () => savesDo('export/delete', { labels: es.map((e) => e.label) }, (n) => (n === 1 ? 'The export was deleted' : `${n} exports were deleted`)));
+  choose('Exported saves', `In ${S.settings.exports}`, [
+    ...exported.map((e) => ({ label: e.label, sub: summary(e), act: () => choose(e.label, summary(e), [
+      { label: "Add as someone's saves…", sub: 'Then any player can play with them', act: () => nameImport(e.path) },
+      { label: 'Rename…', act: () => askName('New name for this export', e.label, (name) => savesDo('export/rename', { label: e.label, name }, (n) => `It is called ${n} now`)) },
+      { label: 'Delete', danger: true, act: () => del([e], `“${e.label}”`) }]) })),
+    ...(exported.length > 1 ? [{ label: 'Delete all of them', sub: `The ${exported.length} exports of this game`, danger: true, act: () => del(exported, `all ${exported.length} exports of ${S.saves.game.game}`) }] : [])]);
 }
 
 function placeMenu(p) {
@@ -193,6 +209,7 @@ function savesItems() {
       : { title: 'Your own game', label: `${d.own} saves`, of: { key: 'own', label: d.own }, sub: 'None found for this game', act: () => toast(`No ${d.own === 'Steam' ? 'Steam saves' : 'saves of your own'} were found for this game`) },
     ...d.people.map((p, i) => ({ title: i ? '' : 'People', label: p.label, of: p, tag: p.seat && `Player ${p.seat.slice(1)}`, sub: summary(p), act: () => personMenu(p) })),
     { title: d.people.length ? '' : 'People', label: "Add someone's saves…", sub: 'From exported saves, a folder or a USB stick', act: addPerson },
+    ...(d.exported.length ? [{ title: 'Exports', label: 'Exported saves', sub: `${plural(d.exported.length, 'set')} · rename, delete or use again`, act: exportsMenu }] : []),
     ...(d.folders.length > 1 || d.canSet ? [{ title: 'Save folder', label: d.folder.split('/').pop(), tag: d.set && 'Set by you', sub: `${inGame(d.folder)} · change it if these are not the saves`, act: folderMenu }] : []),
     ...(d.backups.length ? [{ title: 'Undo', label: 'Earlier copies', sub: plural(d.backups.length, 'copy').replace('copys', 'copies'), act: backupsMenu }] : []),
   ];

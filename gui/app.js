@@ -475,7 +475,7 @@ const openFolder = (game) => pickFolder({ title: `Find ${game.exeName}`, exe: ga
 } });
 // use(path) runs when a folder is chosen; if it throws, the picker stays open. exe: a file to look for.
 // files: pick a file of one of these types instead.
-function pickFolder({ title, exe = '', files = null, use }) {
+function pickFolder({ title, exe = '', files = null, start = '', use }) {
   const o = {
     path: '', dirs: [], files: [], parent: null, hasExe: false, places: [], focus: 0, loading: true,
     items() { return [...(files ? [] : [{ k: 'use', label: o.hasExe ? `Use this folder (${exe} is here)` : 'Use this folder' }]), ...(o.parent ? [{ k: 'up', label: '↑  Up one folder' }] : []), ...o.dirs.map((d) => ({ k: 'dir', label: '📁  ' + d, d })), ...o.files.map((d) => ({ k: 'file', label: d, d }))]; },
@@ -521,7 +521,7 @@ function pickFolder({ title, exe = '', files = null, use }) {
     },
   };
   pushOverlay(o);
-  o.go('');
+  o.go(start);
 }
 
 // ---------------------------------------------------------------- rendering

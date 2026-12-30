@@ -91,7 +91,8 @@ The **Saves** tab on the main screen (press RB), **Saves** on a game's page, `ch
 * **Play with other saves**: give a player your Steam saves, another player's or a person's. In Skyrim you can pick one character.
 * **Swap** two players' saves, for when people change places.
 * **Keep** saves under a person's name, and give them to any player later. Their latest progress is put back in their set when someone else takes their place in the save manager.
-* **Export** saves. All exports go to one place, `~/Game Saves`, with a folder for each game and the player and date in the name. Change the place under **Settings → Folder for exported saves**, or pick another folder or a USB stick for one export.
+* **Export** saves. All exports go to one place, `~/Game Saves`, with a folder for each game. You can change the suggested name, which is the player and the date. Change the place under **Settings → Folder for exported saves**, or pick another folder or a USB stick for one export.
+* **Exported saves** lists this game's exports: rename one, delete one or all of them, or use one again.
 * **Add someone's saves** from your exports, a folder or a USB stick.
 * **Set up players before the first start**: a player who is **Not set up yet** gets their Wine prefix when you pick them, so saves can be copied in before the game was ever started. **Set up players** in the game's lobby does this for several players at once. The first time can take a few minutes; B stops it.
 * **Delete all saves**: removes every save a player has, so they begin a new game. Settings stay, and a copy is kept under **Earlier copies**, where it can be deleted too.
@@ -116,7 +117,7 @@ Everything special about one game is in one folder, `Name (Year)`, in [`fixes/`]
 
 **A game's page > Fixes** shows them:
 
-* **Saves to add:** adds a save to a player or to your own game. The saves that are there stay, and a player's are also kept under **Earlier copies**. **Keep a save here…** puts one of a player's, your own or a folder's saves in the game's folder. Skyrim comes with one from shortly before you choose your appearance, which needs only the base game. It is [this save from Nexus Mods](https://www.nexusmods.com/skyrim/mods/41998), whose author allows any use of it as long as it is free.
+* **Saves to add:** adds a save to a player or to your own game. The saves that are there stay, and a player's are also kept under **Earlier copies**. **Keep a save here…** puts one of a player's, your own or a folder's saves in the game's folder. Saves by others are not included: the entry shows where to download it, and **Choose the downloaded file…** takes the file as it is. There is one for Skyrim, from [shortly before you choose your appearance](https://www.nexusmods.com/skyrim/mods/41998), and one for [Need for Speed: Most Wanted](https://www.nexusmods.com/needforspeedmostwanted2005/mods/225).
 * **Scripts:** runs a `.sh`, `.py` or `.js` file for the player you pick, and shows what it says. **Add a script…** copies one into the folder. Scripts can do anything you can do, so only add ones you trust.
 
 ## Notes on some games
@@ -133,6 +134,8 @@ Only games that need something special are listed here. All others use the same 
 
 * **Player 1:** **LAN Play**, **Create Server**, enter a name, then **Quick Race**, a race type, and **Create Game** when no match is found.
 * **Player 2:** **LAN Play**, pick player 1's server, enter another name, then **Quick Race** and the same race type. The race starts by itself after a countdown.
+* **Unlock everything** in the game's lobby opens all cars, parts and tracks for everyone. Turn it off for a normal career; progress saved while it was on can keep them.
+* The picture fills each part of the screen, side by side too, with [ThirteenAG's widescreen fix](https://github.com/ErjonKurti/NFS-MW-Widescreen). It is downloaded at the first start.
 
 ### Skyrim Together Reborn
 

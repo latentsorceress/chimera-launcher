@@ -20,7 +20,13 @@ Your own go in `~/.config/chimera-launcher/fixes/`, in the same form; the app ma
 
 `scripts/`: `# Title: ...` and `# About: ...` in the first lines are shown in the menu. A script gets `NL_GAME`, `NL_GAME_DIR`, `NL_GAME_EXE`, `NL_STEAM_ID`, `NL_PLAYER` (`own` or a number), `NL_PREFIX` (the Wine prefix), `NL_USER_DIR` (the Windows user folder in it) and `NL_SAVES`. `WINEPREFIX`, `GAMEID` and `PROTONPATH` are set as well, so `umu-run` works on the same prefix.
 
-`saves/<name>/save.json` can hold a `title` and an `about` for the menu. For a save by someone else, add where it is from (`source`) and what its author allows (`permission`).
+`saves/<name>/save.json` can hold a `title` and an `about` for the menu. A save by someone else is better linked than copied: leave its files out, and add
+
+* `source`: the page to download it from,
+* `get`: the types of file to take from the download, such as `["ess"]`, or `["*"]`,
+* `as`: the name the file needs in the game, if it is one file,
+
+and a `Where to get this save.txt` with the same for people who look in the folder. The Fixes page then asks for the downloaded file, which goes in the folder of the same name in `~/.config/chimera-launcher/fixes/`.
 
 `index.js`:
 
@@ -30,8 +36,11 @@ module.exports = {
   protons: ['GE-Proton10-34'],            // versions that work, best first; the first one installed is used
   prefix: 'example',                      // own Wine prefixes instead of the shared ones
   launch({ exe, log, resolveCI, toWin }) { return { args: ['-windowed'], readOnly: ['/folder/to/protect'] }; },
-  prepare({ instRoot, i, hostIp, origUser, userDir, log, resolveCI, materialize }) {},   // for each player, before the start
+  prepare({ instRoot, i, options, hostIp, origUser, userDir, log, resolveCI, materialize }) {},   // for each player, before the start
   patches: [{ name, manual, find: Buffer, put: Buffer }],   // changes to the player's copy of the program (lib/patch.js)
+  dlls: ['winmm'],                        // use these files from the game's folder, not Wine's own (for mods)
+  options: [{ key: 'ExampleCheats', name: 'Cheats', desc: '', value: false }],   // more choices for the lobby; prepare gets them in options
+  saveName(file) { return file; },        // where a file of a downloaded save goes in the save folder, or null
   saves: 'Documents/Example',             // the save folder, if the handler names none
   character(file) { return { id, name, at }; },   // whose save a file is, for games with several characters
   companion: /\.extra$/i,                 // files that belong to a save and are not counted
@@ -39,6 +48,6 @@ module.exports = {
 };
 ```
 
-`prepare`: `instRoot` is the player's copy of the game folder, `i` the player's number from 0, `hostIp` player 1's address, and `userDir` and `origUser` the Windows user folders of the player and of your own Steam copy (`null` if there is none). Files in `instRoot` can be links to the real game: call `materialize(instRoot, file)` before writing to one.
+`prepare`: `instRoot` is the player's copy of the game folder, `i` the player's number from 0, `hostIp` player 1's address, and `userDir` and `origUser` the Windows user folders of the player and of your own Steam copy (`null` if there is none). Files in `instRoot` can be links to the real game: call `materialize(instRoot, file)` before writing to one. `setIni(text, { Key: value })` changes values in an .ini, and `download(name, { file: [url, sha256] }, log)` gets a mod's files once and returns their folder, or `null` without internet.
 
 If several fixes match a game, all of them apply.
