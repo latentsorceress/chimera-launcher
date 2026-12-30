@@ -47,6 +47,10 @@ Or build an AppImage, one file that includes node, with `packaging/appimage/buil
 * [How it works](docs/how-it-works.md), what was tested and what is not supported yet
 * [Adding fixes for a game](fixes/README.md)
 
+## Support
+
+If you like Chimera, you can [buy me a coffee on Ko-fi](https://ko-fi.com/latentsorceress). Please also support [Nucleus Co-op](https://github.com/SplitScreen-Me/splitscreenme-nucleus) and the script authors, whose work makes playing together possible.
+
 ## License
 
 Copyright (C) 2026 latentsorceress. Chimera is free software under the [GNU General Public License, version 3](LICENSE), the license Nucleus Co-op uses too. It comes without any warranty.
@@ -57,7 +61,7 @@ What Chimera downloads or starts, such as scripts, Proton and the Goldberg emula
 
 ## Credits
 
-**Playing together is the work of [Nucleus Co-op](https://github.com/SplitScreen-Me/splitscreenme-nucleus) and its community.** The idea, the script ("handler") format and the way games are split into instances are theirs, and the scripts on [hub.splitscreen.me](https://hub.splitscreen.me) belong to their authors. Chimera adds the Linux side of running them. If you like it, please support them. On Windows, use the original.
+**Playing together is the work of [Nucleus Co-op](https://github.com/SplitScreen-Me/splitscreenme-nucleus) and its community.** The idea, the script ("handler") format and the way games are split into instances are theirs, and the scripts on [hub.splitscreen.me](https://hub.splitscreen.me) belong to their authors. Chimera adds the Linux side of running them. On Windows, use the original.
 
 Chimera is not made, endorsed or supported by the Nucleus Co-op team. **Please don't report problems you have here to them or to the script authors**, unless the same problem happens with Nucleus on Windows.
 
