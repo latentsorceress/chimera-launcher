@@ -1,9 +1,12 @@
 {
-  "title": "Inject Prisoner Save (Clean)",
+  "title": "Inject Save Game",
   "about": "Starts at the roll call in Helgen, shortly before you choose how you look. A 2011 save that needs only the base game.",
   "source": "https://www.nexusmods.com/skyrim/mods/41998",
   "get": [
     "ess"
   ],
-  "as": "Save1_391D0ED5_0_507269736F6E6572_Tamriel_000022_20111215175646_1_1.ess"
+  "as": "Save1_391D0ED5_0_507269736F6E6572_Tamriel_000022_20111215175646_1_1.ess",
+  "was": [
+    "Inject Prisoner Save (Clean)"
+  ]
 }

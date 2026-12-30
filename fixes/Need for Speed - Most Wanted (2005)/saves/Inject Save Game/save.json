@@ -1,8 +1,11 @@
 {
-  "title": "Inject 100 Percent Save",
+  "title": "Inject Save Game",
   "about": "A profile named NFSMW with the career finished. After adding it, load it in the game from the profile menu.",
   "source": "https://www.nexusmods.com/needforspeedmostwanted2005/mods/225?tab=files&file_id=392",
   "get": [
     "*"
+  ],
+  "was": [
+    "Inject 100 Percent Save"
   ]
 }

@@ -3,9 +3,9 @@ This save is not part of Chimera. It has to be downloaded once:
   https://www.nexusmods.com/needforspeedmostwanted2005/mods/225?tab=files&file_id=392
 
 Then either
-  * in Chimera: Need for Speed: Most Wanted > Fixes > Inject 100 Percent Save > Choose the downloaded file, or
+  * in Chimera: Need for Speed: Most Wanted > Fixes > Inject Save Game > Choose the downloaded save, or
   * put the download as it is, or the profile folder in it, in this folder:
 
-  ~/.config/chimera-launcher/fixes/Need for Speed - Most Wanted (2005)/saves/Inject 100 Percent Save/
+  ~/.config/chimera-launcher/fixes/Need for Speed - Most Wanted (2005)/saves/Inject Save Game/
 
 After that, "Add to..." puts it in a player's saves or your own.

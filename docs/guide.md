@@ -117,7 +117,8 @@ Everything special about one game is in one folder, `Name (Year)`, in [`fixes/`]
 
 **A game's page > Fixes** shows them:
 
-* **Saves to add:** adds a save to a player or to your own game. The saves that are there stay, and a player's are also kept under **Earlier copies**. **Keep a save here…** puts one of a player's, your own or a folder's saves in the game's folder. Saves by others are not included: the entry shows where to download it, and **Choose the downloaded file…** takes the file as it is. There is one for Skyrim, from [shortly before you choose your appearance](https://www.nexusmods.com/skyrim/mods/41998), and one for [Need for Speed: Most Wanted](https://www.nexusmods.com/needforspeedmostwanted2005/mods/225).
+* **Inject Save Game** is there for every game: pick a file, an archive or a folder and a player, and it goes in the folder where that game keeps its saves. The saves that are there stay, and a player's are also kept under **Earlier copies**. Some games also have **Recommended save for this game…**. Saves by others are not included, so it shows where to download it once and then takes the file as it is: for Skyrim [shortly before you choose your appearance](https://www.nexusmods.com/skyrim/mods/41998), for Need for Speed: Most Wanted [a finished career](https://www.nexusmods.com/needforspeedmostwanted2005/mods/225).
+* **Keep a save here…** puts one of a player's, your own or a folder's saves in the game's fixes folder under a name, to add to any player later.
 * **Scripts:** runs a `.sh`, `.py` or `.js` file for the player you pick, and shows what it says. **Add a script…** copies one into the folder. Scripts can do anything you can do, so only add ones you trust.
 
 ## Notes on some games

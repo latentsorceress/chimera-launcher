@@ -26,7 +26,7 @@ Your own go in `~/.config/chimera-launcher/fixes/`, in the same form; the app ma
 * `get`: the types of file to take from the download, such as `["ess"]`, or `["*"]`,
 * `as`: the name the file needs in the game, if it is one file,
 
-and a `Where to get this save.txt` with the same for people who look in the folder. The Fixes page then asks for the downloaded file, which goes in the folder of the same name in `~/.config/chimera-launcher/fixes/`.
+and a `Where to get this save.txt` with the same for people who look in the folder. Call the folder `Inject Save Game`: it is offered under that entry of the Fixes page, which every game has. The page asks for the downloaded file, which goes in the folder of the same name in `~/.config/chimera-launcher/fixes/`.
 
 `index.js`:
 
@@ -40,7 +40,7 @@ module.exports = {
   patches: [{ name, manual, find: Buffer, put: Buffer }],   // changes to the player's copy of the program (lib/patch.js)
   dlls: ['winmm'],                        // use these files from the game's folder, not Wine's own (for mods)
   options: [{ key: 'ExampleCheats', name: 'Cheats', desc: '', value: false }],   // more choices for the lobby; prepare gets them in options
-  saveName(file) { return file; },        // where a file of a downloaded save goes in the save folder, or null
+  saveName(file) { return file; },        // where a file of an injected save goes in the save folder, or null
   saves: 'Documents/Example',             // the save folder, if the handler names none
   character(file) { return { id, name, at }; },   // whose save a file is, for games with several characters
   companion: /\.extra$/i,                 // files that belong to a save and are not counted
