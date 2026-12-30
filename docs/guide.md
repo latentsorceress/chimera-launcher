@@ -120,7 +120,6 @@ Everything special about one game is in one folder, `Name (Year)`, in [`fixes/`]
 * Both copies start with **Settings > Network** on **LAN**. Halo itself always starts on Xbox Live and does not save this choice, so the value is changed in each player's temporary copy of the program (`fixes/Halo - The Master Chief Collection (2019)`), never in your install. The menu setting still works.
 * To play together, press **X** for the roster, choose the other player under **LAN Players**, then **Join Player**.
 * If a game update moves that code, the patch is skipped and the log says so. Choose LAN by hand in every window then.
-* Known problem: with `--steam-player`, that player's copy has closed itself shortly after starting. The cause is not known yet.
 
 ### Skyrim Together Reborn
 
