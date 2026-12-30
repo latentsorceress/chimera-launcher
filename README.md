@@ -55,7 +55,7 @@ If you like Chimera, you can [buy me a coffee on Ko-fi](https://ko-fi.com/latent
 
 Copyright (C) 2026 latentsorceress. Chimera is free software under the [GNU General Public License, version 3](LICENSE), the license Nucleus Co-op uses too. It comes without any warranty.
 
-One file is **not** covered by it: the Skyrim save in `fixes/Skyrim Special Edition (2016)/saves/`. It is [someone else's upload](https://www.nexusmods.com/skyrim/mods/41998), whose author allows any use of it as long as it is free. Leave it out if you sell copies.
+One file is **not** covered by it: the Skyrim save in `fixes/Skyrim Special Edition (2016)/saves/`. It is [someone else's upload](https://www.nexusmods.com/skyrim/mods/41998), whose author allows any use of it as long as it is free.
 
 What Chimera downloads or starts, such as scripts, Proton and the Goldberg emulator, has its own licenses.
 
