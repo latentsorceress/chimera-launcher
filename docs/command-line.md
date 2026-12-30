@@ -1,0 +1,34 @@
+# Command line
+
+Everything the GUI does can also be done from a terminal. `chimera-launcher` without arguments lists all commands.
+
+```sh
+chimera-launcher search borderlands          # find handlers on the hub
+chimera-launcher install YztSFvxEtWgjuGwTT   # by hub id (or: install "borderlands 2")
+chimera-launcher options "Borderlands 2"     # the handler's options
+chimera-launcher pads                        # gamepads, in player order
+chimera-launcher play "Borderlands 2" -n 2   # go
+```
+
+Useful `play` flags:
+
+| Flag | Effect |
+|---|---|
+| `-n N` | Set the number of players. The default is one per gamepad, minimum 2. |
+| `--pad I=/dev/input/eventX` | Assign controllers explicitly. |
+| `--keyboard I` | Player I uses keyboard and mouse. |
+| `--steam-player I` | Player I plays on your own Steam account through the running Steam client, not Goldberg, so their progress, achievements and online sign-ins (such as Xbox Live in Halo MCC) count. The players' private LAN then also gets internet access, through `pasta`. |
+| `-o KEY=VALUE` | Set a handler option. |
+| `--game-path PATH` | Use this path when the game isn't found automatically. It is remembered. |
+| `--layout rows\|cols` | Choose the tiling for 2 players. |
+| `--screens A,A,B` | The screen of each player, e.g. `DP-1,DP-1,HDMI-A-1`. The default is what is set in the GUI. |
+| `--split SCREEN=KIND` | How one screen is divided: `auto`, `rows` or `cols`. |
+| `--stagger S` | Wait S seconds between starts. The default is the script's pause, but 3 seconds at most: each player is separate here. Use a longer one if a game needs it. |
+| `--host-network` | Use the real network instead of the private LAN. Needed for internet play. |
+| `--no-protonfixes` | Skip GE-Proton's per-game fixes, for when one hangs. Borderlands 2's PhysX installer does. |
+| `--dry-run` | Prepare the instances and print the sandbox commands without starting anything. |
+| `--keep-instances` | Don't delete the per-player game folders afterwards. |
+
+To end a session, close the windows or press Ctrl+C.
+
+`--steam-player` also needs Steam running and logged in, `pasta` (from passt) and `nft` (from nftables).
