@@ -20,7 +20,8 @@ const SAVES_ONLY = new URLSearchParams(location.search).has('saves');
 const APP = SAVES_ONLY ? 'Nucleus Saves' : 'Nucleus Co-op';
 document.title = APP;
 
-const S = { pads: [], games: [], gamesLoaded: false, screen: 'library', lib: 0, setup: null, hub: null, session: null, saves: null, tab: SAVES_ONLY ? 'saves' : 'games', settings: { posters: 'medium', found: true }, found: [] };
+const SCREENS = {};
+const S = { pads: [], all: [], showHidden: false, games: [], gamesLoaded: false, screen: 'library', lib: 0, setup: null, hub: null, session: null, saves: null, tab: SAVES_ONLY ? 'saves' : 'games', settings: { posters: 'medium' }, entries: [], filter: '', game: null };
 const overlays = [];
 
 // ---------------------------------------------------------------- bits of UI
@@ -67,77 +68,23 @@ const KBM = 'kbm';
 const joinable = (p) => p === KBM || realPad(p);
 
 // ---------------------------------------------------------------- data
+// Hidden games are left out until the menu's Show hidden games.
+const visible = (list) => list.filter((g) => S.showHidden || !g.hidden);
 async function loadGames(refresh) {
+  const q = refresh ? '?refresh=1' : '';
   try {
-    const j = await api('/api/games' + (refresh ? '?refresh=1' : ''));
-    S.games = j.games;
+    if (!SAVES_ONLY) S.entries = (await api('/api/library' + q)).games;
+    S.all = (await api('/api/games' + q)).games; S.games = visible(S.all);
     S.gamesLoaded = true;
-    loadFound(refresh);
-    if (S.setup) { const g = S.games.find((x) => x.id === S.setup.game.id); if (g) S.setup.game = g; }
+    if (S.setup) { const g = S.all.find((x) => x.id === S.setup.game.id); if (g) S.setup.game = g; }
   } catch (e) { toast('Could not read the game list: ' + e.message, 'error'); }
   render();
 }
 
 const POSTERS = [['small', 'Small'], ['medium', 'Medium'], ['large', 'Large'], ['huge', 'Extra large']];
-function useSettings(s) { S.settings = s; document.body.dataset.posters = s.posters; }
+function useSettings(s) { S.settings = s; document.body.dataset.posters = s.posters; document.body.dataset.theme = s.theme; }
 async function saveSetting(change) { useSettings((await api('/api/settings', change)).settings); }
 const nextPoster = (d = 1) => saveSetting({ posters: POSTERS[(POSTERS.findIndex((p) => p[0] === S.settings.posters) + d + POSTERS.length) % POSTERS.length][0] });
-// Games on this PC that are not in the list yet.
-async function loadFound(refresh) {
-  try {
-    useSettings((await api('/api/settings')).settings);
-    if (SAVES_ONLY) return render();
-    const j = await api('/api/found' + (refresh ? '?refresh=1' : ''));
-    S.found = j.found;
-    if (j.error) toast('Handlers could not be looked up: ' + j.error, 'error');
-  } catch (e) { toast('Could not look for games: ' + e.message, 'error'); }
-  render();
-}
-
-// ---------------------------------------------------------------- library
-// Two tabs: Games (play) and Saves (the save manager, gui/saves.js). LB and RB switch.
-const savesTab = () => S.tab === 'saves';
-function setTab(tab) {
-  if (SAVES_ONLY || S.tab === tab) return;
-  S.tab = tab;
-  S.lib = Math.max(0, Math.min(S.lib, S.games.length - (savesTab() ? 1 : 0)));
-}
-const tabs = () => (SAVES_ONLY ? '' : `<nav class="tabs">${glyph('lb')}<span class="tab${savesTab() ? '' : ' on'}" data-btn="lb">Games</span><span class="tab${savesTab() ? ' on' : ''}" data-btn="rb">Saves</span>${glyph('rb')}</nav>`);
-const library = {
-  render() {
-    const tiles = S.games.map((g, i) => `<div class="tile" data-f="${i}">
-        <div class="art">${g.hasCover ? `<img src="/art/${g.id}" alt="">` : ''}<span class="fallback">${g.hasCover ? '' : esc(g.game)}</span>
-        ${g.exe || savesTab() ? (g.solo ? '<span class="badge">Solo</span>' : '') : '<span class="badge miss">Not found</span>'}</div>
-        <div class="label">${esc(g.game)}</div></div>`).join('');
-    const add = savesTab() ? '' : `<div class="tile add" data-f="${S.games.length}"><div class="art"><span class="plus">+</span><span>Get games</span></div><div class="label">From the Nucleus hub</div></div>`;
-    return header() + tabs() + `<div class="focus-info" id="finfo"></div><main><div class="scroll"><div class="grid">${tiles}${add}</div>${savesTab() ? '' : foundTiles()}
-      ${S.gamesLoaded && !S.games.length ? `<p class="empty">${savesTab() ? 'No games yet, so there are no saves to manage.' : 'No games yet. Pick <b>Get games</b> to download a game script from the Nucleus hub.'}</p>` : ''}</div></main>` +
-      footer(hint('a', savesTab() ? 'Manage saves' : 'Open'), hint('dpad', 'Move'), hint('x', 'Poster size'), SAVES_ONLY ? '' : hint(['lb', 'rb'], 'Games / Saves'), hint('start', 'Options'));
-  },
-  focusKey: () => String(S.lib),
-  setFocus(k) { S.lib = Number(k); },
-  after() {
-    const g = S.games[S.lib];
-    if (savesTab()) { $('#finfo').innerHTML = g ? `<h2>${esc(g.game)}</h2><p>Open it to move, swap or keep its saves</p>` : ''; return; }
-    const f = foundList()[S.lib - S.games.length - 1];
-    if (f) { $('#finfo').innerHTML = `<h2>${esc(f.name)}</h2><p>On this PC (${esc(f.source)}) · ${f.handlers.length ? 'There is a Nucleus script for it' : 'No Nucleus script, but it can be played in solo split screen'}</p>`; return; }
-    $('#finfo').innerHTML = g
-      ? `<h2>${esc(g.game)}</h2><p>${g.error ? 'The game script failed to load: ' + esc(g.error) : g.exe ? `Up to ${g.maxPlayers} players · ${esc(g.title)} v${esc(g.version)} by ${esc(g.maintainer)}` : `Game not found on this PC. Open it to point to its folder.`}</p>`
-      : '<h2>Get games</h2><p>Browse the game scripts on hub.splitscreen.me and download one</p>';
-  },
-  onButton(pad, btn) {
-    if (btn === 'lb') return setTab('games');
-    if (btn === 'rb') return setTab('saves');
-    if (btn === 'b' && savesTab()) return setTab('games');
-    if (btn === 'x') return nextPoster();
-    const n = S.games.length + (savesTab() ? 0 : 1 + foundList().length);
-    if (!n && btn !== 'start') return;
-    if (['up', 'down', 'left', 'right'].includes(btn)) S.lib = gridMove(n, S.lib, btn);
-    else if (btn === 'a') { if (!savesTab() && S.lib === S.games.length) openHub(); else if (savesTab()) openSaves(S.games[S.lib]); else if (S.lib > S.games.length) openFound(foundList()[S.lib - S.games.length - 1], pad); else openSetup(S.games[S.lib], pad); }
-    else if (btn === 'start') openMenu();
-  },
-};
-
 // ---------------------------------------------------------------- setup (lobby)
 function openSetup(game, pad, joined) {
   const values = {};
@@ -160,15 +107,14 @@ function setupItems() {
   }
   items.push({ k: 'saves', label: 'Saves', value: 'Move, swap or keep', desc: "Copy in your Steam saves or someone else's, swap saves when people change places, or start a player from the beginning." });
   if (g.solo) items.push({ k: 'program', label: 'Game program', value: g.exeName, desc: 'The program that is started. Change it if the wrong one opens, such as a launcher.' });
-  else if (g.exe) items.push({ k: 'solo', label: 'Solo split screen', value: 'Separate games', desc: 'Adds this game a second time, for playing side by side without a shared game: everyone has their own game and saves.' });
   items.push({ k: 'layout', label: 'Screen split', value: (LAYOUTS.find((l) => l[0] === s.layout) || LAYOUTS[0])[1], cycle: true,
     desc: 'How the screen is divided. Automatic stacks 2 players top and bottom and puts 3 or 4 in a grid.' });
   items.push({ k: 'net', label: 'Network', value: s.hostNetwork ? 'Real network' : 'Private LAN', cycle: true,
     desc: 'Private LAN keeps the players on their own network, so they find each other like PCs on a LAN. Use the real network only for games that need the internet.' });
   items.push({ k: 'fixes', label: 'Proton game fixes', value: s.noProtonfixes ? 'Off' : 'On', cycle: true,
-    desc: "GE-Proton's automatic per-game fixes. Turn them off if preparing the game hangs (Borderlands 2's PhysX installer does)." });
+    desc: "GE-Proton's automatic per-game fixes. Turn them off if preparing the game hangs." });
   if (g.exe && !g.solo) items.push({ k: 'locate', label: 'Change game folder', value: g.exe.split('/').slice(-3, -1).join('/'), desc: g.exe });
-  items.push({ k: 'remove', label: 'Remove this game', danger: true, desc: 'Deletes the game script from this list. The game itself is not touched.' });
+  items.push({ k: 'remove', label: g.solo ? 'Remove this setup' : 'Remove this script', danger: true, desc: 'The game itself and all saves are not touched.' });
   return items;
 }
 const setup = {
@@ -222,9 +168,8 @@ const setup = {
       if (it.k === 'start') startGame();
       else if (it.k === 'locate') openFolder(s.game);
       else if (it.k === 'saves') openSaves(s.game);
-      else if (it.k === 'solo') return makeSolo({ id: s.game.id }, pad, s.joined);
       else if (it.k === 'program') return pickProgram(`id=${s.game.id}`, (rel) => makeSolo({ id: s.game.id, rel }, pad, s.joined));
-      else if (it.k === 'remove') confirmBox(`Remove ${s.game.game}?`, 'Its game script is deleted from this list. The game itself is not touched.', [
+      else if (it.k === 'remove') confirmBox(s.game.solo ? 'Remove this setup?' : 'Remove this script?', `${s.game.game} itself and all saves are not touched.`, [
         { label: 'Remove', danger: true, act: async () => { await api('/api/uninstall', { id: s.game.id }); S.screen = 'library'; S.lib = 0; await loadGames(); } },
         { label: 'Cancel', act: () => {} }]);
       else if (it.k === 'opt' && it.o.type === 'text') openKeyboard(it.o.name, s.values[it.o.key], (t) => { s.values[it.o.key] = t; });
@@ -234,7 +179,7 @@ const setup = {
     if (btn === 'b') {
       const i = s.joined.indexOf(pad);
       if (i > 0) s.joined.splice(i, 1);
-      else { S.screen = 'library'; S.setup = null; }
+      else { S.screen = S.game && (entryOf(S.game.key) || { ids: [] }).ids.includes(s.game.id) ? 'game' : 'library'; S.setup = null; }
       return;
     }
     if (btn === 'start' && (s.joined.includes(pad) || !realPad(pad))) startGame();
@@ -277,7 +222,8 @@ async function startGame() {
 // ---------------------------------------------------------------- session
 function sessionPhase(s) {
   if (s.state === 'stopping') return ['stopping', 'Ending the session…'];
-  if (s.state === 'ended') return s.exit && s.exit.error ? ['failed', 'The session stopped with an error'] : ['ended', 'Session ended'];
+  if (s.state === 'ended') return s.exit && s.exit.error ? ['failed', s.kind === 'run' ? 'The game could not be played' : 'The session stopped with an error'] : ['ended', s.kind === 'run' ? 'The game has ended' : 'Session ended'];
+  if (s.kind === 'run') return s.lines.some((l) => l === ':: the game is running') ? ['running', 'Have fun!'] : ['preparing', 'Starting the game…'];
   const started = s.lines.some((l) => /^:: starting \d+ instances/.test(l));
   const preparing = s.lines.some((l) => /preparing Wine prefix/.test(l));
   if (!started) return ['preparing', preparing ? 'Preparing the game. The first time can take several minutes.' : 'Preparing the game…'];
@@ -310,7 +256,8 @@ async function closeSession() {
   const s = S.session;
   await api('/api/dismiss', {}).catch(() => {});
   S.session = null;
-  const g = S.games.find((x) => x.id === s.id);
+  if (s.kind === 'run') { loadGames(); if (!S.game || S.game.key !== s.id) openGame(s.id); S.screen = 'game'; return render(); }
+  const g = S.all.find((x) => x.id === s.id);
   if (g) { const joined = S.setup && S.setup.game.id === g.id ? S.setup.joined.filter(joinable) : []; openSetup(g, null, joined); }
   else S.screen = 'library';
   render();
@@ -340,7 +287,7 @@ const hubScreen = {
     const body = h.loading ? '<div class="spinner"></div><p class="empty" style="margin-top:0">Loading the hub…</p>'
       : h.error ? `<p class="empty">Could not reach hub.splitscreen.me: ${esc(h.error)}</p>`
         : h.items.length ? `<div class="grid">${tiles}</div>` : `<p class="empty">Nothing matches “${esc(h.query)}”.</p>`;
-    return header('Get games') + `<div class="searchbar" data-btn="y">${glyph('y')}<div class="field${h.query ? '' : ' placeholder'}">${h.query ? esc(h.query) : 'Search games'}</div></div>
+    return header('Get scripts') + `<div class="searchbar" data-btn="y">${glyph('y')}<div class="field${h.query ? '' : ' placeholder'}">${h.query ? esc(h.query) : 'Search games'}</div></div>
       <main><div class="scroll">${body}</div></main>` + footer(hint('a', 'Details'), hint('y', 'Search'), hint('b', 'Back'));
   },
   focusKey: () => String(S.hub.focus),
@@ -388,7 +335,7 @@ function openDetail(x, openerPad) {
     } catch (e) { o.busy = false; toast('Download failed: ' + e.message, 'error'); render(); }
   }
   function playNow(pad) {
-    const g = S.games.find((y) => y.id === x.id);
+    const g = S.all.find((y) => y.id === x.id);
     closeOverlay(o);
     if (g) { openSetup(g, realPad(pad) ? pad : openerPad); S.hub = null; }
     render();
@@ -420,6 +367,7 @@ function openMenu() {
   const items = [
     { label: 'Close menu', act: () => {} },
     { label: 'Reload game list', act: () => loadGames(true) },
+    ...(S.showHidden || hiddenCount() ? [{ label: S.showHidden ? 'Hide hidden games' : `Show hidden games (${hiddenCount()})`, act: () => { S.showHidden = !S.showHidden; S.games = visible(S.all); S.lib = 0; } }] : []),
     { label: 'Settings', act: openSettings },
     { label: `Exit ${APP}`, danger: true, act: () => api('/api/quit', {}).then(() => { document.body.innerHTML = '<p class="empty" style="margin-top:40vh">Closing…</p>'; }) },
   ];
@@ -538,7 +486,7 @@ function pickFolder({ title, exe = '', use }) {
 }
 
 // ---------------------------------------------------------------- rendering
-const SCREENS = { library, setup, session, hub: hubScreen };
+Object.assign(SCREENS, { setup, session, hub: hubScreen });
 let lastApp = '', lastOverlay = '', mouseFocus = false;
 function render() {
   if (S.session && S.screen !== 'session') S.screen = 'session';
@@ -615,6 +563,8 @@ addEventListener('mousemove', (e) => {
 addEventListener('click', (e) => {
   if (e.button !== 0) return;
   const { root } = activeLayer();
+  const tab = e.target.closest('[data-tab]');
+  if (tab && root.contains(tab)) { S.tab = tab.dataset.tab; S.lib = 0; return render(); }
   const btn = e.target.closest('[data-btn]');
   if (btn) return press('mouse', btn.dataset.btn);
   // Outside the open dialog: close it.
@@ -650,5 +600,8 @@ function connect() {
   es.onerror = () => { es.close(); setTimeout(connect, 1500); };
 }
 
-// Once saves.js and found.js are loaded too.
-addEventListener('DOMContentLoaded', () => { render(); loadGames(); connect(); });
+// Once the other files are loaded too. The settings come first, so the right theme shows from the start.
+addEventListener('DOMContentLoaded', async () => {
+  try { useSettings((await api('/api/settings')).settings); } catch (e) { toast(e.message, 'error'); }
+  render(); loadGames(); connect();
+});

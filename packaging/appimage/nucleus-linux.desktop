@@ -1,7 +1,7 @@
 [Desktop Entry]
 Type=Application
 Name=Nucleus Co-op (Linux)
-Comment=Unofficial Linux frontend for Nucleus Co-op split-screen handlers
+Comment=Your games from the couch, with split screen through Nucleus Co-op scripts
 Exec=nucleus-linux gui
 Icon=nucleus-linux
 Categories=Game;

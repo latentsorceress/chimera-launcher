@@ -13,9 +13,11 @@ function usage() {
   nucleus-linux search [TEXT]            find handlers on hub.splitscreen.me
   nucleus-linux install ID|TEXT          download a handler (hub id, or the top search hit)
   nucleus-linux list                     installed handlers
+  nucleus-linux run GAME                 play a game normally, through Steam or Lutris
   nucleus-linux detect                   games found on this PC, and handlers for them
   nucleus-linux solo NAME                set up a found game for solo split screen (separate games
                                          side by side, no handler needed), then play it
+  nucleus-linux prepare GAME -n PLAYER   set up a player's Wine prefix without starting the game
   nucleus-linux options GAME             the handler's options and their values
   nucleus-linux pads                     connected gamepads, in player order
   nucleus-linux play GAME [options]      start a split-screen session
@@ -128,6 +130,19 @@ function parsePlay(args) {
       if (!ref) throw new Error('play: which game?');
       await require('../lib/bluetooth').trustPads(log);
       await session.play(ref, o, log);
+      break;
+    }
+    case 'run': {   // a found game, the normal way
+      const want = args.join(' '), all = require('../lib/library').detect();
+      const g = want && (all.find((x) => x.key === want) || all.find((x) => x.name.toLowerCase() === want.toLowerCase()) || all.find((x) => x.name.toLowerCase().includes(want.toLowerCase())));
+      if (!g) throw new Error('no such game found (see: nucleus-linux detect)');
+      await require('../lib/run').run(g, log);
+      break;
+    }
+    case 'prepare': {   // used by the save manager: make a player's prefix without starting the game
+      const { o, ref } = parsePlay(args);
+      if (!ref || !Number.isInteger(o.players) || o.players < 1 || o.players > 16) throw new Error('usage: nucleus-linux prepare GAME -n PLAYER');
+      await session.prepare(ref, o.players, o, log);
       break;
     }
     case 'saves':

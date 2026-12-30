@@ -1,15 +1,20 @@
 # nucleus-linux
 
-**An unofficial Linux frontend for [Nucleus Co-op](https://github.com/SplitScreen-Me/splitscreenme-nucleus).**
+**A controller-first game library for Linux, with split screen through [Nucleus Co-op](https://github.com/SplitScreen-Me/splitscreenme-nucleus) scripts.**
+
+It shows the games you have in Steam, Lutris and your own folders in one fullscreen library, made for the couch: on the PC itself or streamed with Sunshine and Moonlight. From there you can:
+
+* **Play** a game the normal way, through Steam or Lutris
+* **Play together** in split screen, for games the Nucleus community has written a script for
+* **Play side by side**: everyone in their own copy of a game, with their own saves, for games without LAN play or a script
+* **Manage saves**: copy, swap and keep the saves of split screen players
+
+(The name is still from when this was only a frontend for Nucleus, and will change.)
 
 > [!IMPORTANT]
-> **This project only builds upon the existing Nucleus Co-op. It is just a Linux frontend, not a new split-screen tool and not a replacement for Nucleus.**
+> **Playing together is the work of Nucleus Co-op and its community.** The idea, the script ("handler") format and the way games are split into instances come from [Nucleus Co-op](https://github.com/SplitScreen-Me/splitscreenme-nucleus). The per-game scripts are written by its community and published on [hub.splitscreen.me](https://hub.splitscreen.me); this project neither writes nor hosts any. What it adds is the Linux side of running them, with Proton and sandboxes.
 >
-> * The idea, the design, the handler format and the way games are split into instances all come from **Nucleus Co-op**.
-> * The per-game support comes from the **handlers** written by the Nucleus community and published on [hub.splitscreen.me](https://hub.splitscreen.me). This project does not write or host any.
-> * What this project adds is the Linux side: it reads those handlers and does on Linux, with Proton and sandboxes, what Nucleus does on Windows.
->
-> **On Windows, use the original [Nucleus Co-op](https://github.com/SplitScreen-Me/splitscreenme-nucleus).** Without Nucleus and its handler authors, this project would do nothing at all.
+> **On Windows, use the original Nucleus Co-op.**
 
 This project is not made, endorsed or supported by the Nucleus Co-op team. **Please don't report problems you have here to them or to the handler authors**, unless the same problem happens with Nucleus on Windows.
 
@@ -28,7 +33,7 @@ This repository does not contain Nucleus itself, any handlers, emulator files or
 
 ## What it does
 
-It downloads handlers from the hub as they are and runs their JavaScript through a Linux implementation of the Nucleus handler API. It then starts one sandboxed Proton instance per player, each with its own window, controller, save folder and LAN address.
+It finds your installed games and starts them through Steam or Lutris. For split screen, it downloads handlers from the hub as they are and runs their JavaScript through a Linux implementation of the Nucleus handler API. It then starts one sandboxed Proton instance per player, each with its own window, controller, save folder and LAN address.
 
 It has a fullscreen GUI that works entirely with controllers, on the PC itself or streamed through Sunshine and Moonlight, and a command-line interface.
 
@@ -39,10 +44,10 @@ It has a fullscreen GUI that works entirely with controllers, on the PC itself o
 * [Quick start](#quick-start)
 * [GUI](#gui-controller-first-mouse-and-keyboard-work-too)
 * [Finding games and settings](#finding-games-and-settings)
-* [Solo split screen](#solo-split-screen)
+* [Side by side](#side-by-side-solo-split-screen)
 * [Saves](#saves)
 * [Command line](#command-line)
-* [Game notes](#game-notes)
+* [Game fixes](#game-fixes) and [game notes](#game-notes)
 * [Troubleshooting](#troubleshooting)
 * [How it works](#how-it-works)
 * [Status](#status) and [what is not supported](#not-supported-yet)
@@ -82,11 +87,10 @@ If you use `sunshine-app`, put the AppImage where it will stay first, and run it
 
 ## Quick start
 
-1. Install the game through Steam and connect the controllers.
-2. Run `nucleus-linux gui`.
-3. Choose **Get games**, find your game and download its handler.
-4. Open the game, press **A** on each controller to join, then start it.
-5. To end the session, hold **View + Menu** for 2 seconds on any controller.
+1. Run `nucleus-linux gui`. Your Steam and Lutris games are already there.
+2. Open a game and choose **Play**, or one of the choices under **Split screen**. **Get a Nucleus script** downloads one if there is one for the game.
+3. For split screen, press **A** on each controller to join, then start it.
+4. To end a game, hold **View + Menu** for 2 seconds on any controller.
 
 ## GUI (controller first; mouse and keyboard work too)
 
@@ -100,10 +104,12 @@ After `sunshine-app`, restart Sunshine once so that it re-reads its app list. La
 
 | Screen | Controls |
 |---|---|
-| **Library**: your installed games, with cover art | A opens a game, Menu (Start) opens the options (reload, exit) |
-| **Saves** tab: the [save manager](#saves) | RB opens it from the library, LB or B goes back to the games, A opens a game's saves |
+| **Games**: everything, recently played first | A opens a game's page, Y searches, X changes the poster size, LB/RB switch tabs, Menu (Start) opens the menu |
+| **Split screen** tab | The games that are set up, those with a script on the hub, and **Get scripts** to browse them all |
+| **Saves** tab: the [save manager](#saves) | A opens a game's saves |
+| **A game's page** | Play, split screen, saves, and hiding the game |
 | **Game lobby** | Everyone presses **A on their own controller** to join, in player order. One person can play with the keyboard and mouse instead: pick **Keyboard & mouse player** or click the empty join slot. B leaves (player 1's B goes back). The d-pad changes the handler's options, the screen split, private LAN or real network, and Proton game fixes. Start starts the game. Settings are remembered per game. |
-| **Get games**: the hub's most-downloaded handlers | Y searches with an on-screen keyboard, A shows details and downloads |
+| **Get scripts**: the hub's most-downloaded handlers | Y searches with an on-screen keyboard, A shows details and downloads |
 | **Find the game folder** (when a game isn't found automatically) | A opens a folder, X goes up, LB/RB jump between home, Steam libraries and drives, Y uses the current folder |
 | **Session** | **Hold View + Menu together (Select + Start on other controllers) for 2 seconds on any controller to end the session.** This works while the games have focus. All other controller input goes to the games only. |
 
@@ -118,17 +124,19 @@ Details:
 
 ## Finding games and settings
 
-Under your games, the main screen lists other games **found on this PC**: in Steam, in Lutris and in your game folders. Games marked **Script** have a handler on the Nucleus hub; press A to download it. The rest can be played in [solo split screen](#solo-split-screen). The hub's list of handlers is downloaded once a day and compared on your PC, so the hub is not told which games you have. It covers the 600 most downloaded handlers; **Get games** searches all of them.
+The library shows every game installed in Steam, everything installed in Lutris (emulated and Linux games too), and the Windows games in your game folders. Posters come from Steam and Lutris, or else from the hub. The hub's list of scripts is downloaded once a day and compared on your PC, so the hub is not told which games you have. It covers the 600 most downloaded scripts; **Get scripts** searches all of them.
 
-**Menu → Settings** has the poster size (also X on the main screen), what to look in, and your game folders. By default those are a `Games` folder in your home folder and on each mounted drive. Handlers also look for their game in these folders.
+**Menu → Settings** has six themes, the poster size (also X on the main screen), what to look in, and your game folders. By default those are a `Games` folder in your home folder and on each mounted drive. Handlers also look for their game in these folders.
 
-## Solo split screen
+**Hidden games**: games you hid in Steam or Lutris are hidden here too (Settings can turn that off). **Hide from the library** on a game's page hides any other, and **Menu → Show hidden games** brings them back into view.
 
-For games without LAN play or a handler: everyone plays their own copy of the game side by side, with their own saves. Players don't see each other in the game. Choose a found game, then **Solo split screen**. Games that have a handler offer it on their page too.
+## Side by side (solo split screen)
 
-* The game's program is picked automatically. If the wrong one opens, such as a launcher, change **Game program** on the game's page.
+For games without LAN play or a handler: everyone plays their own copy of the game side by side, with their own saves. Players don't see each other in the game. Choose **Set up side by side** on the game's page.
+
+* The game's program is picked automatically. If the wrong one opens, such as a launcher, change **Game program** before starting.
 * Every solo game has its own Wine prefix per player. Files a game writes in its own folder are kept per player too, in `~/.local/share/nucleus-linux/content/`; your installed game is never changed.
-* The save manager looks for the saves in the players' folders after the first save. If it picked the wrong folder, change **Save folder** there. Saves that a game keeps in its own folder stay separate, but can't be moved in the save manager.
+* The save manager looks for the saves in the players' folders and in your own copy's Wine prefix (Steam or Lutris). If it finds none, play and save once. If it picked the wrong folder, change **Save folder** there.
 * Each copy needs its own share of memory and graphics power.
 * Games with anti-cheat, online-only games and games with extra copy protection may not start this way. Native Linux versions are not supported; install the Windows version (in Steam: force Proton).
 
@@ -140,6 +148,7 @@ The **Saves** tab on the main screen (press RB), **Saves** on a game's page, `nu
 * **Swap** two players' saves, for when people change places.
 * **Keep** saves under a person's name, and give them to any player later. Their latest progress is put back in their set when someone else takes their place in the save manager.
 * **Add someone's saves** from a folder or USB stick, and copy saves to one.
+* **Set up players before the first start**: a player who is **Not set up yet** gets their Wine prefix when you pick them, so saves can be copied in before the game was ever started. The first time can take a few minutes; B stops it.
 * **Start fresh**: no saves, so the player begins a new game. Settings stay.
 
 Every set of saves is marked **Steam** or **Not Steam**. Steam saves are only copied to players, never changed.
@@ -150,9 +159,10 @@ Details:
 * Whatever is about to be replaced is first kept under **Earlier copies**, where it can be put back. These copies stay until you delete them. They and people's saves are in `~/.local/share/nucleus-linux/saves/`.
 * Nothing is changed while a game that uses those saves is running.
 * Folders named after a Steam ID (Borderlands 2, Halo) are renamed for the player who gets them. A game that also checks the ID inside the file may still refuse it.
-* Saves come from the folder the handler names. Need for Speed: Most Wanted's handler names none, so it is listed in `lib/saves.js`; other such games can't be managed.
+* Saves come from the folder the handler names, else from a game fix in [`fixes/`](fixes/README.md) or the Ludusavi manifest.
+* Where solo games keep their saves comes from the [Ludusavi manifest](https://github.com/mtkennerly/ludusavi-manifest), downloaded once a week and searched on your PC. For games that aren't from Steam, **Save folder → Choose the folder myself** sets your own save folder by hand.
 * Portal 2's Steam saves are not found yet: Steam keeps them in the game's folder, not in its cloud folder.
-* A player shows up once they have played with nucleus-linux.
+* A player who has never played a game is listed as **Not set up yet** until they are set up.
 
 ## Command line
 
@@ -183,11 +193,15 @@ Useful `play` flags:
 
 To end a session, close the windows or press Ctrl+C.
 
+## Game fixes
+
+What a few games need beyond their script is in [`fixes/`](fixes/README.md), one file per game. You can add your own in `~/.config/nucleus-linux/fixes/`.
+
 ## Game notes
 
 ### Halo: The Master Chief Collection
 
-* Both copies start with **Settings > Network** on **LAN**. Halo itself always starts on Xbox Live and does not save this choice, so the value is changed in each player's temporary copy of the program (`lib/game-patches.js`), never in your install. The menu setting still works.
+* Both copies start with **Settings > Network** on **LAN**. Halo itself always starts on Xbox Live and does not save this choice, so the value is changed in each player's temporary copy of the program (`fixes/halo-mcc.js`), never in your install. The menu setting still works.
 * To play together, press **X** for the roster, choose the other player under **LAN Players**, then **Join Player**.
 * If a game update moves that code, the patch is skipped and the log says so. Choose LAN by hand in every window then.
 * Known problem: with `--steam-player`, that player's copy has closed itself shortly after starting. The cause is not known yet.
@@ -195,7 +209,7 @@ To end a session, close the windows or press Ctrl+C.
 ### Skyrim Together Reborn
 
 * Skyrim Together loads SKSE and its plugins by itself. The launcher is given `SkyrimSE.exe`, so it does not ask for it.
-* It needs GE-Proton11-20 (`GE-Proton11-20-x86_64`) or GE-Proton10-34, and picks one of those by itself (`lib/game-setup.js`). With GE-Proton11-5 it closes seconds after starting. Setting `PROTONPATH` overrides the choice.
+* It needs GE-Proton11-20 (`GE-Proton11-20-x86_64`) or GE-Proton10-34, and picks one of those by itself (`fixes/skyrim-together`). With GE-Proton11-5 it closes seconds after starting. Setting `PROTONPATH` overrides the choice.
 * Each player gets a Wine prefix only for this game (`prefixes/skyrimtogether-pN`): old Visual C++ files in the shared ones crash SKSE plugins such as RaceMenu.
 * **No keyboard needed:** the server starts with player 1, and each player joins it a few seconds after loading a save or starting a new game. A failed or lost connection is retried. This is a small script added to each player's temporary copy of the Skyrim Together UI (`runtime/skyrim-together-autojoin.js`), never to your install.
 * All players get the mods enabled in your own game: `Plugins.txt` is copied from the Steam prefix at each start.
@@ -218,7 +232,7 @@ Each part follows what Nucleus does on Windows:
 | Jint runs `handler.js` | node `vm` with a `Game` / `Context` / `Nucleus.*` / `System.IO` API (`lib/handler-api.js`). Windows paths are mapped to `Z:\…` and resolved case-insensitively. |
 | Symlinked game copy per player (`Instance0..N`) | The same symlink farm, with the same exclusion and copy rules, in `~/.local/share/nucleus-linux/content/` (`lib/instance.js`). Anything a handler edits is turned into a private copy first, so the original install is never written to. |
 | Goldberg emulator per player | The same Goldberg build, pinned from the Nucleus repo. Nucleus' default SteamIDs and nicknames are kept (`lib/goldberg.js`). |
-| Per-player Windows user profile | One Wine prefix per player (`prefixes/pN`), prepared once per game. A few games get their own (`lib/game-setup.js`). |
+| Per-player Windows user profile | One Wine prefix per player (`prefixes/pN`), prepared once per game. A few games get their own ([`fixes/`](fixes/README.md)). |
 | Registry edits and extra programs from handlers | Collected into a `.reg` file and pre-launch commands that run inside the player's prefix. |
 | ProtoInput / x360ce / DevReorder input isolation | Each bwrap sandbox sees only its own `/dev/input/eventX` and js node. Other gamepads' hidraw nodes are masked. |
 | Window positioning | One gamescope window per player, placed by a KWin script that tiles by pid. |
@@ -254,6 +268,7 @@ All credit for split-screen on PC the Nucleus way goes to the people behind it:
 * The [Nucleus Co-op](https://github.com/SplitScreen-Me/splitscreenme-nucleus) developers and contributors, and [splitscreen.me](https://www.splitscreen.me). Nucleus Co-op is licensed under the GPL-3.0.
 * Every handler author on [hub.splitscreen.me](https://hub.splitscreen.me). The GUI and `nucleus-linux search` show who made each handler.
 * The authors of the Goldberg Steam emulator, Proton, GE-Proton, umu-launcher, gamescope, bubblewrap and Wine.
+* [PCGamingWiki](https://www.pcgamingwiki.com) and the [Ludusavi manifest](https://github.com/mtkennerly/ludusavi-manifest) (MIT), for where games keep their saves.
 * The app icon combines the Nucleus Co-op logo with Tux, the Linux penguin, by Larry Ewing (lewing@isc.tamu.edu) and [The GIMP](https://www.gimp.org).
 
 If you like what this does, please support Nucleus Co-op and the handler authors.

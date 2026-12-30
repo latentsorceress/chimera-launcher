@@ -1,4 +1,4 @@
-// Added to the Skyrim Together UI in each player's private copy (lib/game-setup.js). It joins the
+// Added to the Skyrim Together UI in each player's private copy (index.js). It joins the
 // session's server as soon as a save or new game is loaded, and again after a lost connection, so
 // nobody has to press Right Ctrl and type an address. window.NUCLEUS_JOIN = { host, port }.
 (() => {
