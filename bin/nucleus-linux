@@ -13,7 +13,8 @@ function usage() {
   nucleus-linux search [TEXT]            find handlers on hub.splitscreen.me
   nucleus-linux install ID|TEXT          download a handler (hub id, or the top search hit)
   nucleus-linux list                     installed handlers
-  nucleus-linux run GAME                 play a game normally, through Steam or Lutris
+  nucleus-linux run GAME                 play a game normally, as Steam or Lutris would
+  nucleus-linux bigpicture               open Steam Big Picture, until it is closed
   nucleus-linux detect                   games found on this PC, and handlers for them
   nucleus-linux solo NAME                set up a found game for solo split screen (separate games
                                          side by side, no handler needed), then play it
@@ -139,6 +140,7 @@ function parsePlay(args) {
       await require('../lib/run').run(g, log);
       break;
     }
+    case 'bigpicture': await require('../lib/run').bigPicture(log); break;
     case 'prepare': {   // used by the save manager: make a player's prefix without starting the game
       const { o, ref } = parsePlay(args);
       if (!ref || !Number.isInteger(o.players) || o.players < 1 || o.players > 16) throw new Error('usage: nucleus-linux prepare GAME -n PLAYER');

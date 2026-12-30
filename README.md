@@ -4,7 +4,7 @@
 
 It shows the games you have in Steam, Lutris and your own folders in one fullscreen library, made for the couch: on the PC itself or streamed with Sunshine and Moonlight. From there you can:
 
-* **Play** a game the normal way, through Steam or Lutris
+* **Play** a game the normal way, through Steam or Lutris (or with Proton, if it is in neither)
 * **Play together** in split screen, for games the Nucleus community has written a script for
 * **Play side by side**: everyone in their own copy of a game, with their own saves, for games without LAN play or a script
 * **Manage saves**: copy, swap and keep the saves of split screen players
@@ -90,7 +90,9 @@ If you use `sunshine-app`, put the AppImage where it will stay first, and run it
 1. Run `nucleus-linux gui`. Your Steam and Lutris games are already there.
 2. Open a game and choose **Play**, or one of the choices under **Split screen**. **Get a Nucleus script** downloads one if there is one for the game.
 3. For split screen, press **A** on each controller to join, then start it.
-4. To end a game, hold **View + Menu** for 2 seconds on any controller.
+4. During a game, hold **View + Menu** for a moment on any controller: it pauses, and the [pause menu](#during-a-game) can end it.
+
+With one player, a game always starts the normal way, with your own saves. **Menu → Steam Big Picture** opens Big Picture; hold View + Menu to come back.
 
 ## GUI (controller first; mouse and keyboard work too)
 
@@ -111,7 +113,7 @@ After `sunshine-app`, restart Sunshine once so that it re-reads its app list. La
 | **Game lobby** | Everyone presses **A on their own controller** to join, in player order. One person can play with the keyboard and mouse instead: pick **Keyboard & mouse player** or click the empty join slot. B leaves (player 1's B goes back). The d-pad changes the handler's options, the screen split, private LAN or real network, and Proton game fixes. Start starts the game. Settings are remembered per game. |
 | **Get scripts**: the hub's most-downloaded handlers | Y searches with an on-screen keyboard, A shows details and downloads |
 | **Find the game folder** (when a game isn't found automatically) | A opens a folder, X goes up, LB/RB jump between home, Steam libraries and drives, Y uses the current folder |
-| **Session** | **Hold View + Menu together (Select + Start on other controllers) for 2 seconds on any controller to end the session.** This works while the games have focus. All other controller input goes to the games only. |
+| **Session** | Hold View + Menu together (the two small middle buttons) for the [pause menu](#during-a-game). All other controller input goes to the games. Afterwards, A continues |
 
 Details:
 
@@ -126,9 +128,20 @@ Details:
 
 The library shows every game installed in Steam, everything installed in Lutris (emulated and Linux games too), and the Windows games in your game folders. Posters come from Steam and Lutris, or else from the hub. The hub's list of scripts is downloaded once a day and compared on your PC, so the hub is not told which games you have. It covers the 600 most downloaded scripts; **Get scripts** searches all of them.
 
+### During a game
+
+* **Pause menu:** hold **View + Menu** (Create + Options on PlayStation, − and + on Nintendo) for half a second. Every player's game is frozen, and the menu fills the part of the screen of the player who opened it: resume, keyboard, fast-forward, or end the session. If the games are still starting, it ends the session. It works the same for games started the normal way.
+* **Keyboard:** choose it in the pause menu, or hold both sticks in. It fills that player's part of the screen, with their number and colour and its own text field, and only their game is frozen. **Done** puts the text in the game's field; the **Replace / Add** key says whether what is there is removed first.
+* **Fast-forward** makes the game's clock run 2, 4 or 8 times as fast, for scenes that cannot be skipped, until the next pause. Videos and speech that follow their sound may keep their normal speed, and games on a shared LAN may need **Everyone**. It needs `runtime/speed/build.sh` to have been run when used from the source folder (the AppImage has it).
+* For a game that Steam or Lutris started, fast-forward is added to the running game the first time it is used, and nothing is changed before that. It is for Windows games only and not offered for games with EasyAntiCheat or BattlEye. **Do not use it in online games**: they can see it as cheating. It needs `kernel.yama.ptrace_scope` 0, the default on Fedora and SteamOS.
+* In a game started the normal way, the keyboard types through a virtual keyboard, which needs write access to `/dev/uinput` (Steam and Sunshine set that up).
+* Freezing one player for long can make the others lose the connection in LAN games.
+* With KDE Plasma, the app covers the desktop, its panels and other windows while split screen runs.
+* **Controllers:** Xbox, PlayStation and Nintendo controllers show their own button names. Others are treated as Xbox ones.
+
 **Menu → Settings** has six themes, the poster size (also X on the main screen), what to look in, and your game folders. By default those are a `Games` folder in your home folder and on each mounted drive. Handlers also look for their game in these folders.
 
-**Hidden games**: games you hid in Steam or Lutris are hidden here too (Settings can turn that off). **Hide from the library** on a game's page hides any other, and **Menu → Show hidden games** brings them back into view.
+**Hidden games**: games you hid in Steam or Lutris are hidden here too (Settings can turn that off). **Hide from the library** on a game's page hides any other. **Menu → Settings → What to show** lists every game to hide or bring back into view.
 
 ## Side by side (solo split screen)
 
@@ -147,7 +160,8 @@ The **Saves** tab on the main screen (press RB), **Saves** on a game's page, `nu
 * **Play with other saves**: give a player your Steam saves, another player's or a person's. In Skyrim you can pick one character.
 * **Swap** two players' saves, for when people change places.
 * **Keep** saves under a person's name, and give them to any player later. Their latest progress is put back in their set when someone else takes their place in the save manager.
-* **Add someone's saves** from a folder or USB stick, and copy saves to one.
+* **Export** saves. All exports go to one place, `~/Game Saves`, with a folder for each game and the player and date in the name. Change the place under **Settings → Folder for exported saves**, or pick another folder or a USB stick for one export.
+* **Add someone's saves** from your exports, a folder or a USB stick.
 * **Set up players before the first start**: a player who is **Not set up yet** gets their Wine prefix when you pick them, so saves can be copied in before the game was ever started. The first time can take a few minutes; B stops it.
 * **Start fresh**: no saves, so the player begins a new game. Settings stay.
 
@@ -218,7 +232,7 @@ What a few games need beyond their script is in [`fixes/`](fixes/README.md), one
 ## Troubleshooting
 
 * **Logs:** the GUI writes one log per session to `~/.local/share/nucleus-linux/logs/` and keeps the last 20. The last line says what ended the session: a controller, the menu, or the games by themselves. Controller disconnects are listed too.
-* **A session does not end with View + Menu:** hold both on the *same* controller for the full 2 seconds. The log lists each press, and says when they were let go too early.
+* **The pause menu does not open:** hold View and Menu on the *same* controller for half a second. The log lists each press, and says when they were let go too early.
 * **Lag or stuck input with Bluetooth controllers:** try USB cables first. A weak Bluetooth link looks just like a slow game.
 * **A game hangs while it starts for the first time:** try `--no-protonfixes`.
 * **Players can't find each other:** use the private LAN (the default), not `--host-network`.

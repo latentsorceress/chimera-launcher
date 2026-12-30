@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Builds dist/nucleus-linux-x86_64.AppImage and dist/nucleus-saves-x86_64.AppImage from the working
 # tree. They hold the same program; the second one opens the save manager.
-# Needs curl, tar with xz, sha256sum and mksquashfs (squashfs-tools).
+# Needs gcc, curl, tar with xz, sha256sum and mksquashfs (squashfs-tools).
 # Downloads are pinned by checksum and kept in ~/.cache/nucleus-linux-build.
 set -euo pipefail
 
@@ -31,6 +31,7 @@ mkdir -p "$app/usr/bin" "$share" "$app/usr/share/doc/node"
 tar -xJf "$cache/$node.tar.xz" -C "$work" "$node/bin/node" "$node/LICENSE"
 install -m755 "$work/$node/bin/node" "$app/usr/bin/node"
 install -m644 "$work/$node/LICENSE" "$app/usr/share/doc/node/LICENSE"
+"$root/runtime/speed/build.sh"
 cp -r "$root"/{bin,lib,gui,runtime,fixes,README.md} "$share/"
 install -m755 "$here/AppRun" "$app/AppRun"
 install -m644 "$here/nucleus-linux.png" "$app/nucleus-linux.png"

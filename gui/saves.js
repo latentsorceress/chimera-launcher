@@ -130,11 +130,18 @@ function keepAs(p) {
   if (!known.length) return add();
   choose('Whose saves are these?', '', [...known.map((k) => ({ label: k.label, sub: summary(k), act: () => update(k) })), { label: 'Someone new…', act: add }]);
 }
-const exportTo = (p) => pickFolder({ title: 'Copy to which folder?', use: (path) => savesDo('export', { key: p.key, path }, (out) => `Copied to ${out}`) });
-const addPerson = () => pickFolder({ title: "Find the folder with their saves", use: async (path) => {
-  const { game } = S.saves;
-  askName('Whose saves are these?', '', (name) => savesDo('import', { path, name }, (n) => `Added ${n}'s saves for ${game.game}. Pick ${n} to give them to a player.`));
-} });
+// Exports go to one folder for all games (Settings), or to a folder picked now.
+const exportItems = (p) => [
+  { label: 'Export', sub: `To ${S.settings.exports}`, act: () => savesDo('export', { key: p.key }, (out) => `Exported to ${out}`) },
+  { label: 'Export to another folder or USB stick…', act: () => pickFolder({ title: 'Export to which folder?', use: (path) => savesDo('export', { key: p.key, path }, (out) => `Exported to ${out}`) }) }];
+const nameImport = (path) => askName('Whose saves are these?', '', (name) => savesDo('import', { path, name }, (n) => `Added ${n}'s saves for ${S.saves.game.game}. Pick ${n} to give them to a player.`));
+function addPerson() {
+  const pick = () => pickFolder({ title: 'Find the folder with their saves', use: async (path) => nameImport(path) });
+  const { exported } = S.saves.data;
+  if (!exported.length) return pick();
+  choose('Which saves?', `Exported to ${S.settings.exports}`, [...exported.map((e) => ({ label: e.label, sub: summary(e), act: () => nameImport(e.path) })),
+    { label: 'Another folder or USB stick…', act: pick }]);
+}
 
 function placeMenu(p) {
   const n = players().length, items = [];
@@ -147,14 +154,14 @@ function placeMenu(p) {
     if (p.count) items.push({ label: 'Start fresh', sub: 'No saves, so this player begins a new game', danger: true, act: () => sure(`Start ${p.label} fresh?`, `${p.label} has: ${summary(p)}.\n${UNDO}`, 'Start fresh', () => savesDo('fresh', { key: p.key }, `${p.label} starts from the beginning`)) });
   }
   if (p.count) items.push({ label: "Keep as someone's saves…", sub: 'Under their name, to use at any player later', act: () => keepAs(p) },
-    { label: 'Copy to a folder or USB stick…', act: () => exportTo(p) });
+    ...exportItems(p));
   if (!items.length) return toast('There are no saves here yet');
   choose(`${titleOf(p)}${isSteam(p) ? '' : ' · Not Steam'}`, summary(p), items);
 }
 function personMenu(p) {
   choose(p.label, `${summary(p)}${p.seat ? `\nNow at Player ${p.seat.slice(1)}. Newer progress there is saved here when someone else takes that place.` : ''}`, [
     ...[...players(), ...unset()].map((t) => ({ label: `Play as ${t.label}`, sub: `${t.label} now has: ${t.person ? t.person + ' · ' : ''}${summary(t)}`, act: () => pickCharacter(p, t) })),
-    { label: 'Copy to a folder or USB stick…', act: () => exportTo(p) },
+    ...exportItems(p),
     { label: `Remove ${p.label}`, danger: true, act: () => sure(`Remove ${p.label}'s saves?`, `The saves a player is using now are not touched. ${p.label}'s set is moved to Earlier copies.`, 'Remove', () => savesDo('forget', { key: p.key }, `${p.label} was removed`)) }]);
 }
 function backupsMenu() {
@@ -185,7 +192,7 @@ function savesItems() {
     own ? { title: 'Your own game', label: titleOf(own), of: own, sub: own.count ? `${summary(own)} · never changed from here` : 'None found for this game', act: () => placeMenu(own) }
       : { title: 'Your own game', label: `${d.own} saves`, of: { key: 'own', label: d.own }, sub: 'None found for this game', act: () => toast(`No ${d.own === 'Steam' ? 'Steam saves' : 'saves of your own'} were found for this game`) },
     ...d.people.map((p, i) => ({ title: i ? '' : 'People', label: p.label, of: p, tag: p.seat && `Player ${p.seat.slice(1)}`, sub: summary(p), act: () => personMenu(p) })),
-    { title: d.people.length ? '' : 'People', label: "Add someone's saves…", sub: 'From a folder or a USB stick', act: addPerson },
+    { title: d.people.length ? '' : 'People', label: "Add someone's saves…", sub: 'From exported saves, a folder or a USB stick', act: addPerson },
     ...(d.folders.length > 1 || d.canSet ? [{ title: 'Save folder', label: d.folder.split('/').pop(), tag: d.set && 'Set by you', sub: `${inGame(d.folder)} · change it if these are not the saves`, act: folderMenu }] : []),
     ...(d.backups.length ? [{ title: 'Undo', label: 'Earlier copies', sub: plural(d.backups.length, 'copy').replace('copys', 'copies'), act: backupsMenu }] : []),
   ];

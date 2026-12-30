@@ -21,23 +21,17 @@ const APP = SAVES_ONLY ? 'Nucleus Saves' : 'Nucleus Co-op';
 document.title = APP;
 
 const SCREENS = {};
-const S = { pads: [], all: [], showHidden: false, games: [], gamesLoaded: false, screen: 'library', lib: 0, setup: null, hub: null, session: null, saves: null, tab: SAVES_ONLY ? 'saves' : 'games', settings: { posters: 'medium' }, entries: [], filter: '', game: null };
+const S = { pads: [], all: [], steam: false, games: [], gamesLoaded: false, screen: 'library', lib: 0, setup: null, hub: null, session: null, saves: null, tab: SAVES_ONLY ? 'saves' : 'games', settings: { posters: 'medium' }, entries: [], filter: '', game: null };
 const overlays = [];
 
 // ---------------------------------------------------------------- bits of UI
-const glyph = (b) => {
-  const k = { a: 'A', b: 'B', x: 'X', y: 'Y', start: '☰ MENU', select: '⧉ VIEW', lb: 'LB', rb: 'RB', dpad: '✥' }[b] || b;
-  return `<span class="btn-glyph ${b}${k.length > 1 ? ' wide' : ''}">${k}</span>`;
-};
 const hint = (b, text) => `<span class="hint"${typeof b === 'string' && b !== 'dpad' ? ` data-btn="${b}"` : ''}>${[].concat(b).map(glyph).join('')} ${esc(text)}</span>`;
 const PAD_SVG = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 7h10a5 5 0 0 1 4.9 6l-.8 3.6a2.6 2.6 0 0 1-4.5 1.1L14.8 16H9.2l-1.8 1.7a2.6 2.6 0 0 1-4.5-1.1L2.1 13A5 5 0 0 1 7 7zm0 2.5a.9.9 0 0 0-.9.9V11H5.4a.9.9 0 0 0 0 1.8h.7v.7a.9.9 0 0 0 1.8 0v-.7h.7a.9.9 0 0 0 0-1.8h-.7v-.6a.9.9 0 0 0-.9-.9zm9.6.6a1 1 0 1 0 0 2 1 1 0 0 0 0-2zm-2 2.2a1 1 0 1 0 0 2 1 1 0 0 0 0-2z"/></svg>';
 const shortName = (n) => String(n || 'Controller').replace(/^libvirtualhid\s*/i, '').replace(/\(virtual\)\s*/i, '').replace(/Microsoft\s+/i, '').trim() || 'Controller';
 
 function header(sub) {
-  const chips = S.pads.slice(0, 4).map((p) => `<span class="pad-chip">${PAD_SVG}${esc(shortName(p.name))}</span>`).join('');
-  const more = S.pads.length > 4 ? `<span class="pad-chip">+${S.pads.length - 4}</span>` : '';
   return `<header><h1>${APP}${sub ? `<small>${esc(sub)}</small>` : ''}</h1><span class="spacer"></span>
-    <div class="pads">${S.pads.length ? chips + more : '<span class="pad-chip">No controllers</span>'}</div></header>`;
+    <span class="pads${S.pads.length ? '' : ' none'}" title="${S.pads.length ? esc(S.pads.map((p) => shortName(p.name)).join(', ')) : 'No controllers'}">${PAD_SVG}${S.pads.length}</span></header>`;
 }
 const footer = (...hints) => `<footer>${hints.filter(Boolean).join('')}<span class="spacer"></span></footer>`;
 
@@ -68,12 +62,12 @@ const KBM = 'kbm';
 const joinable = (p) => p === KBM || realPad(p);
 
 // ---------------------------------------------------------------- data
-// Hidden games are left out until the menu's Show hidden games.
-const visible = (list) => list.filter((g) => S.showHidden || !g.hidden);
+// Hidden games are left out. Settings > What to show brings them back.
+const visible = (list) => list.filter((g) => !g.hidden);
 async function loadGames(refresh) {
   const q = refresh ? '?refresh=1' : '';
   try {
-    if (!SAVES_ONLY) S.entries = (await api('/api/library' + q)).games;
+    if (!SAVES_ONLY) { const l = await api('/api/library' + q); S.entries = l.games; S.steam = l.steam; }
     S.all = (await api('/api/games' + q)).games; S.games = visible(S.all);
     S.gamesLoaded = true;
     if (S.setup) { const g = S.all.find((x) => x.id === S.setup.game.id); if (g) S.setup.game = g; }
@@ -92,10 +86,13 @@ function openSetup(game, pad, joined) {
   S.setup = { game, values, joined: joined || (realPad(pad) ? [pad] : pad === KBM ? [KBM] : []), focus: 0, layout: game.settings.layout, hostNetwork: game.settings.hostNetwork, noProtonfixes: game.settings.noProtonfixes };
   S.screen = 'setup';
 }
+// One player needs no split screen: the game itself is played, the normal way.
+const playsAlone = () => (S.setup.joined.length === 1 && S.entries.find((e) => e.playWith && e.ids.includes(S.setup.game.id))) || null;
 const LAYOUTS = [['auto', 'Automatic'], ['rows', 'Top and bottom'], ['cols', 'Side by side']];
 function setupItems() {
   const s = S.setup, g = s.game;
-  const items = [{ k: 'start', label: 'Start game', primary: true, disabled: !g.exe || !s.joined.length || !!g.error }];
+  const alone = playsAlone();
+  const items = [{ k: 'start', label: alone ? 'Play alone' : 'Start game', primary: true, disabled: !alone && (!g.exe || !s.joined.length || !!g.error) }];
   if (!g.exe) items.push({ k: 'locate', label: 'Find the game folder', desc: `Point to the folder that holds ${g.exeName}. It only needs to be done once.` });
   const kbm = s.joined.indexOf(KBM);
   items.push({ k: 'kbm', label: 'Keyboard & mouse player', value: kbm >= 0 ? `Player ${kbm + 1}` : 'Not playing', cycle: true,
@@ -150,7 +147,8 @@ const setup = {
     const it = setupItems()[S.setup.focus];
     const g = S.setup.game;
     let d = it && it.desc ? it.desc : '';
-    if (it && it.k === 'start') d = g.error ? g.error : !g.exe ? `${g.exeName} was not found in your Steam libraries or Lutris.` : !S.setup.joined.length ? 'Everyone who wants to play presses A on their controller. One person can play with the keyboard and mouse instead.' : `${S.setup.joined.length} player${S.setup.joined.length > 1 ? 's' : ''} ready.${g.notes ? '\n\nNotes from the script: ' + g.notes.slice(0, 300) : ''}`;
+    const alone = playsAlone();
+    if (it && it.k === 'start') d = alone ? `With one player, the game starts the normal way with ${alone.playWith} and your own saves. For split screen, the others press A on their controller first.` : g.error ? g.error : !g.exe ? `${g.exeName} was not found in your Steam libraries or Lutris.` : !S.setup.joined.length ? 'Everyone who wants to play presses A on their controller. One person can play with the keyboard and mouse instead.' : `${S.setup.joined.length} player${S.setup.joined.length > 1 ? 's' : ''} ready.${S.setup.joined.some(realPad) ? ' During the game, hold View + Menu (the two small middle buttons) to pause. To type, such as a name, hold both sticks in.' : ''}${g.notes ? '\n\nNotes from the script: ' + g.notes.slice(0, 300) : ''}`;
     $('#sdesc').textContent = d;
   },
   onButton(pad, btn) {
@@ -207,7 +205,8 @@ function toggleKbm() {
   else s.joined.push(KBM);
 }
 async function startGame() {
-  const s = S.setup, g = s.game;
+  const s = S.setup, g = s.game, alone = playsAlone();
+  if (alone) return runGame(alone).catch((e) => toast(e.message, 'error'));
   if (g.error) return toast('The game script failed to load: ' + g.error, 'error');
   if (!g.exe) return toast(`Find the game folder first (${g.exeName} was not found)`, 'error');
   if (!s.joined.length) return toast('Press A on each controller to join first, or add the keyboard & mouse player', 'error');
@@ -222,7 +221,8 @@ async function startGame() {
 // ---------------------------------------------------------------- session
 function sessionPhase(s) {
   if (s.state === 'stopping') return ['stopping', 'Ending the session…'];
-  if (s.state === 'ended') return s.exit && s.exit.error ? ['failed', s.kind === 'run' ? 'The game could not be played' : 'The session stopped with an error'] : ['ended', s.kind === 'run' ? 'The game has ended' : 'Session ended'];
+  if (s.state === 'ended') return s.exit && s.exit.error ? ['failed', s.kind === 'steam' ? 'Big Picture could not be opened' : s.kind === 'run' ? 'The game could not be played' : 'The session stopped with an error'] : ['ended', s.kind === 'steam' ? 'Big Picture is closed' : s.kind === 'run' ? 'The game has ended' : 'Session ended'];
+  if (s.kind === 'steam') return s.lines.includes(':: Big Picture is open') ? ['running', 'Big Picture is open'] : ['preparing', 'Opening Big Picture…'];
   if (s.kind === 'run') return s.lines.some((l) => l === ':: the game is running') ? ['running', 'Have fun!'] : ['preparing', 'Starting the game…'];
   const started = s.lines.some((l) => /^:: starting \d+ instances/.test(l));
   const preparing = s.lines.some((l) => /preparing Wine prefix/.test(l));
@@ -236,8 +236,8 @@ const session = {
     const lines = s.lines.slice(-18).map((l) => `<div class="${l.startsWith(':: ') ? 'main' : l.startsWith('nucleus-linux: ') ? 'err' : ''}">${esc(l)}</div>`).join('');
     const ended = s.state === 'ended';
     const bottom = ended
-      ? `<div>${s.exit && s.exit.error ? `<div class="errbox">${esc(s.exit.error)}</div>` : ''}<div class="menu" style="margin-top:1rem"><div class="row primary" data-f="0"><span class="name">Back to ${esc(s.game)}</span></div></div></div>`
-      : `<div class="endhint">${s.state === 'stopping' ? 'Closing the game windows…' : `To end the session, hold ${glyph('select')} + ${glyph('start')} together on any controller for 2 seconds`}</div>`;
+      ? `<div>${s.exit && s.exit.error ? `<div class="errbox">${esc(s.exit.error)}</div>` : ''}<div class="menu" style="margin-top:1rem"><div class="row primary" data-f="0"><span class="name">Back to ${s.kind === 'steam' ? 'your games' : esc(s.game)}</span></div></div></div>`
+      : `<div class="endhint">${s.state === 'stopping' ? 'Closing…' : s.kind === 'steam' ? `To come back here, hold ${glyph('select')} + ${glyph('start')} together for 2 seconds` : `Hold ${glyph('select')} + ${glyph('start')} together to pause. The menu can end the game, fast-forward and open a keyboard (also: hold ${glyph('ls')} + ${glyph('rs')} in)`}</div>`;
     return `<main><div class="session"><div><h2>${esc(s.game)}</h2></div>
       <div class="state ${cls}"><span class="dot"></span>${esc(text)}</div>
       <div class="log">${lines}</div>${bottom}</div></main>` +
@@ -248,7 +248,7 @@ const session = {
   onButton(pad, btn) {
     const s = S.session;
     if (s.state === 'ended' && (btn === 'a' || btn === 'b')) { closeSession(); return; }
-    if (s.state === 'running' && btn === 'y') confirmBox('End the session?', 'All game windows close. Unsaved progress is lost.', [
+    if (s.state === 'running' && btn === 'y') confirmBox('End the session?', s.kind === 'steam' ? 'Big Picture closes.' : 'All game windows close. Unsaved progress is lost.', [
       { label: 'End session', danger: true, act: () => api('/api/stop', {}) }, { label: 'Keep playing', act: () => {} }]);
   },
 };
@@ -256,6 +256,7 @@ async function closeSession() {
   const s = S.session;
   await api('/api/dismiss', {}).catch(() => {});
   S.session = null;
+  if (s.kind === 'steam') { S.screen = 'library'; loadGames(); return render(); }
   if (s.kind === 'run') { loadGames(); if (!S.game || S.game.key !== s.id) openGame(s.id); S.screen = 'game'; return render(); }
   const g = S.all.find((x) => x.id === s.id);
   if (g) { const joined = S.setup && S.setup.game.id === g.id ? S.setup.joined.filter(joinable) : []; openSetup(g, null, joined); }
@@ -366,8 +367,8 @@ function confirmBox(title, text, items) {
 function openMenu() {
   const items = [
     { label: 'Close menu', act: () => {} },
+    ...(S.steam ? [{ label: 'Steam Big Picture', act: () => api('/api/bigpicture', {}).catch((e) => toast(e.message, 'error')) }] : []),
     { label: 'Reload game list', act: () => loadGames(true) },
-    ...(S.showHidden || hiddenCount() ? [{ label: S.showHidden ? 'Hide hidden games' : `Show hidden games (${hiddenCount()})`, act: () => { S.showHidden = !S.showHidden; S.games = visible(S.all); S.lib = 0; } }] : []),
     { label: 'Settings', act: openSettings },
     { label: `Exit ${APP}`, danger: true, act: () => api('/api/quit', {}).then(() => { document.body.innerHTML = '<p class="empty" style="margin-top:40vh">Closing…</p>'; }) },
   ];
@@ -583,7 +584,7 @@ function connect() {
   es.onmessage = (m) => {
     const ev = JSON.parse(m.data);
     if (ev.type === 'hello') { S.pads = ev.pads; if (ev.session) { S.session = ev.session; S.screen = 'session'; } render(); }
-    else if (ev.type === 'input') input(ev.pad, ev.btn, ev.down);
+    else if (ev.type === 'input') { const p = S.pads.find((x) => x.ev === ev.pad); if (p) padType = p.type; input(ev.pad, ev.btn, ev.down); }
     else if (ev.type === 'pads') {
       S.pads = ev.pads;
       if (S.setup) S.setup.joined = S.setup.joined.filter(joinable);

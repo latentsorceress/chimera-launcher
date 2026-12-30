@@ -21,4 +21,6 @@ if [[ -n ${NL_PRE:-} && -s $NL_PRE ]]; then
   # the game would never start while a pre-launch program such as a server is still running.
   export PROTON_VERB=run
 fi
+# Fast-forward (runtime/speed): only what Proton starts loads it.
+[[ -n ${NL_SPEED_LIBS:-} ]] && export LD_PRELOAD="$NL_SPEED_LIBS${LD_PRELOAD:+:$LD_PRELOAD}"
 exec "$UMU_RUN" "$@"

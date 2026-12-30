@@ -4,7 +4,6 @@
 const entryOf = (key) => S.entries.find((e) => e.key === key) || null;
 const infoOf = (id) => S.all.find((g) => g.id === id) || null;
 const imageOf = (e) => e.poster || igdb(e.igdb);
-const hiddenCount = () => (SAVES_ONLY ? S.all : S.entries).filter((e) => e.hidden).length;
 const sourceName = (e) => (e.source === 'Folder' ? 'On this PC' : e.source || 'Not found on this PC');
 function lastPlayed(t) {
   if (!t) return '';
@@ -44,7 +43,7 @@ function tile(t, i) {
   const name = t.g ? t.g.game : t.e.name, img = t.g ? (t.g.hasCover ? `/art/${t.g.id}` : '') : imageOf(t.e);
   const solo = t.g ? t.g.solo : t.e.ids.length > 0 && t.e.ids.every((id) => (infoOf(id) || {}).solo);
   const missing = t.e && t.e.ids.length && !t.e.playWith && t.e.ids.every((id) => !(infoOf(id) || {}).exe);
-  const badge_ = (t.g || t.e).hidden ? 'Hidden' : missing ? 'Not found' : solo && S.tab !== 'games' ? 'Solo' : '';
+  const badge_ = missing ? 'Not found' : solo && S.tab !== 'games' ? 'Solo' : '';
   return `<div class="tile" data-f="${i}"><div class="art">${img ? `<img src="${img}" alt="" loading="lazy">` : ''}<span class="fallback">${img ? '' : esc(name)}</span>
     ${badge_ ? `<span class="badge${missing ? ' miss' : ''}">${badge_}</span>` : ''}</div><div class="label">${esc(name)}</div></div>`;
 }
@@ -92,16 +91,14 @@ function gameItems() {
   const infos = e.ids.map(infoOf).filter(Boolean), items = [];
   const solo = infos.find((g) => g.solo);
   if (e.playWith) items.push({ label: 'Play', primary: true, act: () => runGame(e) });
-  else if (solo) items.push({ label: 'Play', primary: true, act: (pad) => openSetup(solo, pad) });
-  else if (e.exe) items.push({ label: 'Play', primary: true, act: (pad) => makeSolo({ key: e.key }, pad) });
   let first = true;
   const title = () => { const t = first ? 'Split screen' : ''; first = false; return t; };
-  for (const g of infos.filter((x) => !x.solo)) items.push({ title: title(), label: 'Play together', value: g.title, sub: g.exe ? `With Nucleus, up to ${g.maxPlayers} players` : 'The game was not found. Open to point to its folder', act: (pad) => openSetup(g, pad) });
-  if (solo && e.playWith) items.push({ title: title(), label: 'Side by side', sub: 'Everyone plays their own game, with their own saves', act: (pad) => openSetup(solo, pad) });
+  for (const g of infos.filter((x) => !x.solo)) items.push({ title: title(), label: 'Play together', value: g.title, sub: (e.oldOnly || []).includes(g.id) ? 'Its author says it only works with an old version of the game' : g.exe ? `With Nucleus, up to ${g.maxPlayers} players` : 'The game was not found. Open to point to its folder', act: (pad) => openSetup(g, pad) });
+  if (solo) items.push({ title: title(), label: 'Side by side', sub: 'Everyone plays their own game, with their own saves', act: (pad) => openSetup(solo, pad) });
   for (const h of e.handlers.slice(0, 4)) items.push({ title: title(), label: 'Get a Nucleus script', value: h.title, sub: `To play together · ${h.verified ? 'verified · ' : ''}${h.downloads.toLocaleString()} downloads · by ${h.author}`, act: (pad) => openDetail(h, pad) });
   if (e.exe && !solo && e.playWith) items.push({ title: title(), label: 'Set up side by side', sub: `Everyone plays their own game, with their own saves${e.antiCheat ? '. This game has anti-cheat, which can stop it from starting this way' : ''}`, act: (pad) => makeSolo({ key: e.key }, pad) });
   if (infos.length) items.push({ title: 'More', label: 'Saves', sub: 'Move, swap or keep the saves of split screen players', act: () => (infos.length === 1 ? openSaves(infos[0]) : choose('Which saves?', '', infos.map((g) => ({ label: g.solo ? 'Side by side' : g.title, sub: g.solo ? 'Everyone in their own game' : 'Playing together', act: () => openSaves(g) })))) });
-  items.push({ title: infos.length ? '' : 'More', label: e.hidden ? 'Show in the library again' : 'Hide from the library', sub: e.hidden ? (e.hiddenBy ? `It is hidden in ${e.hiddenBy}` : 'You hid it') : 'Menu > Show hidden games brings it back', act: () => hideGame(e) });
+  items.push({ title: infos.length ? '' : 'More', label: 'Hide from the library', sub: 'Settings > What to show brings it back', act: () => hideGame(e) });
   return items;
 }
 SCREENS.game = {
@@ -129,8 +126,8 @@ SCREENS.game = {
 async function runGame(e) { await api('/api/run', { key: e.key }); }
 
 async function hideGame(e) {
-  await api('/api/hide', { key: e.key, hidden: !e.hidden });
-  toast(e.hidden ? `${e.name} is in the library again` : `${e.name} is hidden. Menu > Show hidden games brings it back`, 'good');
+  await api('/api/hide', { key: e.key, hidden: true });
+  toast(`${e.name} is hidden. Settings > What to show brings it back`, 'good');
   S.screen = 'library'; S.lib = 0;
   await loadGames();
 }

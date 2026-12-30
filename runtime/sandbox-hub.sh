@@ -87,7 +87,7 @@ start_instance() {
   local fifo=$RUN/block.$i info=$RUN/info.$i w
   mkfifo "$fifo"
   bwrap "${a[@]}" --info-fd 3 --block-fd 4 -- "${cmd[@]}" 3>"$info" 4<"$fifo" \
-    > >(sed -u "s/^/[p$i] /") 2>&1 &
+    > >(sed -u "/cannot be preloaded (wrong ELF class/d; s/^/[p$i] /") 2>&1 &
   BWRAP_PID=$!
   exec {w}>"$fifo"
   local t=0; until grep -q child-pid "$info" 2>/dev/null; do sleep 0.05; ((++t < 200)) || { echo "sandbox $i did not start" >&2; return 1; }; done
