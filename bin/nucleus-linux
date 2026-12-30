@@ -35,7 +35,9 @@ play options:
   -o, --option KEY=VALUE  handler option (repeatable; default: the handler's default)
   --game-path PATH        the game's exe or folder, if it is not found automatically (remembered)
   --layout auto|rows|cols 2 players stacked, 3-4 in a 2x2 grid by default
-  --stagger SECONDS       delay between instance starts (default: the handler's, max 30)
+  --screens A,A,B         the screen of each player, e.g. DP-1,DP-1,HDMI-A-1 (default: as set in the GUI)
+  --split SCREEN=KIND     how one screen is divided: auto, rows or cols
+  --stagger SECONDS       delay between instance starts (default: the handler's, max 3)
   --host-network          share the host network (internet) instead of a private LAN
   --no-gamescope          plain Wine windows instead of one gamescope window per player
   --keep-instances        keep the per-player game folders after the session
@@ -57,6 +59,8 @@ function parsePlay(args) {
     else if (a === '-o' || a === '--option') { const v = next(); o.options[v.split('=')[0]] = v.slice(v.indexOf('=') + 1); }
     else if (a === '--game-path') o.gamePath = next();
     else if (a === '--layout') o.layout = next();
+    else if (a === '--screens') o.screens = next().split(',').map((x) => (x && x !== '-' ? x : null));
+    else if (a === '--split') { const v = next(); o.splits = { ...o.splits, [v.split('=')[0]]: v.split('=')[1] }; }
     else if (a === '--stagger') o.stagger = Number(next());
     else if (a === '--host-network') o.hostNetwork = true;
     else if (a === '--no-gamescope') o.gamescope = false;

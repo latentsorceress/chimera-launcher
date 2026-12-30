@@ -1,13 +1,31 @@
 # Game fixes
 
-What a few games need beyond their handler. One file (`name.js`) or folder (`name/index.js`) per game; nothing else in the app knows about particular games.
+Everything special about one game is in one folder, named `Name (Year)`; nothing else in the app knows about particular games. All of it except `game.json` is optional:
 
-Your own fixes go in `~/.config/nucleus-linux/fixes/`, in the same form. One with the same file name as a fix here replaces it. They are programs that run with your rights, so only add ones you trust.
+```
+Example Game (2016)/
+  game.json          which game it is
+  index.js           what the app does by itself when you play together
+  scripts/*.sh       scripts for the game's Fixes page (.sh, .py or .js)
+  saves/<name>/      saves for the game's Fixes page: the files as they are in the game's save folder
+```
+
+Your own go in `~/.config/nucleus-linux/fixes/`, in the same form; the app makes the folder when you add something on a game's Fixes page. Folders of the same name count as one, and an `index.js` of yours replaces the one here. Scripts and `index.js` are programs that run with your rights, so only add ones you trust.
+
+`game.json`: a program name or a Steam ID is enough to recognise the game.
+
+```json
+{ "name": "Example Game", "year": 2016, "exe": ["example.exe"], "steamId": [123] }
+```
+
+`scripts/`: `# Title: ...` and `# About: ...` in the first lines are shown in the menu. A script gets `NL_GAME`, `NL_GAME_DIR`, `NL_GAME_EXE`, `NL_STEAM_ID`, `NL_PLAYER` (`own` or a number), `NL_PREFIX` (the Wine prefix), `NL_USER_DIR` (the Windows user folder in it) and `NL_SAVES`. `WINEPREFIX`, `GAMEID` and `PROTONPATH` are set as well, so `umu-run` works on the same prefix.
+
+`saves/<name>/save.json` can hold a `title` and an `about` for the menu.
+
+`index.js`:
 
 ```js
 module.exports = {
-  name: 'Example Game',                   // shown in the log
-  match: { exe: ['example.exe'], steamId: [123] },   // the handler's Game.ExecutableName or Game.SteamID; either is enough
   // Everything below is optional.
   protons: ['GE-Proton10-34'],            // versions that work, best first; the first one installed is used
   prefix: 'example',                      // own Wine prefixes instead of the shared ones

@@ -105,7 +105,8 @@ function setupItems() {
   items.push({ k: 'saves', label: 'Saves', value: 'Move, swap or keep', desc: "Copy in your Steam saves or someone else's, swap saves when people change places, or start a player from the beginning." });
   if (g.solo) items.push({ k: 'program', label: 'Game program', value: g.exeName, desc: 'The program that is started. Change it if the wrong one opens, such as a launcher.' });
   items.push({ k: 'layout', label: 'Screen split', value: (LAYOUTS.find((l) => l[0] === s.layout) || LAYOUTS[0])[1], cycle: true,
-    desc: 'How the screen is divided. Automatic stacks 2 players top and bottom and puts 3 or 4 in a grid.' });
+    desc: 'How each screen is divided in this game. Automatic does what is set under Screens, or stacks 2 players top and bottom and puts 3 or 4 in a grid.' });
+  items.push({ k: 'screens', label: 'Screens', value: 'Who plays where', desc: 'Which screen each player is on, for when more than one is connected.' });
   items.push({ k: 'net', label: 'Network', value: s.hostNetwork ? 'Real network' : 'Private LAN', cycle: true,
     desc: 'Private LAN keeps the players on their own network, so they find each other like PCs on a LAN. Use the real network only for games that need the internet.' });
   items.push({ k: 'fixes', label: 'Proton game fixes', value: s.noProtonfixes ? 'Off' : 'On', cycle: true,
@@ -166,6 +167,7 @@ const setup = {
       if (it.k === 'start') startGame();
       else if (it.k === 'locate') openFolder(s.game);
       else if (it.k === 'saves') openSaves(s.game);
+      else if (it.k === 'screens') openScreens(s.joined.length);
       else if (it.k === 'program') return pickProgram(`id=${s.game.id}`, (rel) => makeSolo({ id: s.game.id, rel }, pad, s.joined));
       else if (it.k === 'remove') confirmBox(s.game.solo ? 'Remove this setup?' : 'Remove this script?', `${s.game.game} itself and all saves are not touched.`, [
         { label: 'Remove', danger: true, act: async () => { await api('/api/uninstall', { id: s.game.id }); S.screen = 'library'; S.lib = 0; await loadGames(); } },
@@ -298,7 +300,7 @@ const hubScreen = {
     if (['up', 'down', 'left', 'right'].includes(btn)) h.focus = gridMove(h.items.length, h.focus, btn);
     else if (btn === 'a' && h.items[h.focus]) openDetail(h.items[h.focus], pad);
     else if (btn === 'y' || btn === 'x') openKeyboard('Search games', h.query, (t) => { h.query = t.trim(); hubLoad(); });
-    else if (btn === 'b') { S.screen = 'library'; S.hub = null; }
+    else if (btn === 'b') { S.screen = 'settings'; S.hub = null; }
     else if (btn === 'start') openMenu();
   },
 };
@@ -437,30 +439,31 @@ const openFolder = (game) => pickFolder({ title: `Find ${game.exeName}`, exe: ga
   await loadGames();
 } });
 // use(path) runs when a folder is chosen; if it throws, the picker stays open. exe: a file to look for.
-function pickFolder({ title, exe = '', use }) {
+// files: pick a file of one of these types instead.
+function pickFolder({ title, exe = '', files = null, use }) {
   const o = {
-    path: '', dirs: [], parent: null, hasExe: false, places: [], focus: 0, loading: true,
-    items() { return [{ k: 'use', label: o.hasExe ? `Use this folder (${exe} is here)` : 'Use this folder' }, ...(o.parent ? [{ k: 'up', label: '↑  Up one folder' }] : []), ...o.dirs.map((d) => ({ k: 'dir', label: '📁  ' + d, d }))]; },
+    path: '', dirs: [], files: [], parent: null, hasExe: false, places: [], focus: 0, loading: true,
+    items() { return [...(files ? [] : [{ k: 'use', label: o.hasExe ? `Use this folder (${exe} is here)` : 'Use this folder' }]), ...(o.parent ? [{ k: 'up', label: '↑  Up one folder' }] : []), ...o.dirs.map((d) => ({ k: 'dir', label: '📁  ' + d, d })), ...o.files.map((d) => ({ k: 'file', label: d, d }))]; },
     render() {
       const places = o.places.map((p) => `<span class="place${o.path === p.path || o.path.startsWith(p.path + '/') ? ' on' : ''}">${esc(p.name)}</span>`).join('');
       return `<div class="dialog tall"><h2>${esc(title)}</h2><div class="places">${places}</div><div class="path">${esc(o.path)}</div>
         <div class="menu">${o.loading ? '<div class="spinner"></div>' : o.items().map((it, i) => `<div class="row${it.k === 'use' ? (o.hasExe ? ' primary' : ' sub') : ''}" data-f="${i}"><span class="name">${esc(it.label)}</span></div>`).join('')}</div>
-        <div style="display:flex;gap:1.4rem;color:var(--dim);font-size:0.85rem">${hint('a', 'Open')}${hint('x', 'Up')}${hint(['lb', 'rb'], 'Places')}${hint('y', 'Use this folder')}${hint('b', 'Cancel')}</div></div>`;
+        <div style="display:flex;gap:1.4rem;color:var(--dim);font-size:0.85rem">${hint('a', 'Open')}${hint('x', 'Up')}${hint(['lb', 'rb'], 'Places')}${files ? '' : hint('y', 'Use this folder')}${hint('b', 'Cancel')}</div></div>`;
     },
     focusKey: () => String(o.focus),
     setFocus(k) { o.focus = Number(k); },
     async go(p) {
       o.loading = true; render();
       try {
-        const j = await api('/api/dir?path=' + encodeURIComponent(p || '') + '&exe=' + encodeURIComponent(exe));
-        Object.assign(o, { path: j.path, dirs: j.dirs, parent: j.parent, hasExe: j.hasExe, places: j.places, focus: j.hasExe ? 0 : (j.parent ? 1 : 0) });
+        const j = await api('/api/dir?path=' + encodeURIComponent(p || '') + '&exe=' + encodeURIComponent(exe) + (files ? '&files=' + files.join() : ''));
+        Object.assign(o, { path: j.path, dirs: j.dirs, files: j.files || [], parent: j.parent, hasExe: j.hasExe, places: j.places, focus: j.hasExe ? 0 : (j.parent ? 1 : 0) });
       } catch (e) { toast(e.message, 'error'); }
       o.loading = false; render();
     },
-    async use() {
+    async use(file) {
       o.loading = true; render();
       try {
-        await use(o.path);
+        await use(file ? `${o.path.replace(/\/$/, '')}/${file}` : o.path);
         closeOverlay(o);
       } catch (e) { o.loading = false; toast(e.message, 'error'); render(); }
     },
@@ -470,7 +473,7 @@ function pickFolder({ title, exe = '', use }) {
       if (btn === 'up' || btn === 'down') o.focus = listMove(items.length, o.focus, btn);
       else if (btn === 'b') closeOverlay(o);
       else if (btn === 'x' && o.parent) o.go(o.parent);
-      else if (btn === 'y') o.use();
+      else if (btn === 'y') { if (!files) o.use(); }
       else if (btn === 'lb' || btn === 'rb') {
         if (!o.places.length) return;
         const cur = o.places.findIndex((p) => o.path === p.path || o.path.startsWith(p.path + '/'));
@@ -478,7 +481,7 @@ function pickFolder({ title, exe = '', use }) {
         o.go(o.places[((cur < 0 ? 0 : cur) + (btn === 'rb' ? 1 : -1) + n) % n].path);
       } else if (btn === 'a') {
         const it = items[o.focus];
-        if (it.k === 'use') o.use(); else if (it.k === 'up') o.go(o.parent); else o.go(o.path.replace(/\/$/, '') + '/' + it.d);
+        if (it.k === 'use') o.use(); else if (it.k === 'file') o.use(it.d); else if (it.k === 'up') o.go(o.parent); else o.go(o.path.replace(/\/$/, '') + '/' + it.d);
       }
     },
   };

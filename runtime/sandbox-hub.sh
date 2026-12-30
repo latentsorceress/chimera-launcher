@@ -113,6 +113,20 @@ start_instance() {
   echo "${gs:-0}" > "$RUN/gs.$i.tmp" && mv "$RUN/gs.$i.tmp" "$RUN/gs.$i"
 }
 
+# Each gamescope takes an X display number with a lock file in /tmp and leaves the file behind when
+# it is killed. It only tries 0 to 32, so after 33 of them no game would start. The process ID in the
+# file is from inside the sandbox, so look for an X server with that number instead.
+free_displays() {
+  local f n
+  for f in /tmp/.X*-lock; do
+    n=${f#/tmp/.X}; n=${n%-lock}
+    [[ $n =~ ^[0-9]+$ && -f $f && -O $f && ! -e /tmp/.X11-unix/X$n ]] || continue
+    [[ -n $(find "$f" -mmin +1 2>/dev/null) ]] || continue   # its X server may still be starting
+    pgrep -f -- "(^|[ /])X[^ ]* (.* )?:$n( |\$)" >/dev/null || rm -f "$f"
+  done
+}
+((DRY == 1)) || free_displays
+
 for ((i = 1; i <= N; i++)); do
   start_instance "$i"
   [[ -n ${BWRAP_PID:-} ]] && pids+=("$BWRAP_PID")

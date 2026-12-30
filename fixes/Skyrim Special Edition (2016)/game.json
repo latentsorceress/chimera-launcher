@@ -1,0 +1,13 @@
+{
+  "name": "Skyrim Special Edition",
+  "year": 2016,
+  "exe": [
+    "SkyrimSE.exe",
+    "SkyrimSELauncher.exe",
+    "skse64_loader.exe",
+    "SkyrimTogether.exe"
+  ],
+  "steamId": [
+    489830
+  ]
+}

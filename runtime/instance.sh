@@ -22,5 +22,8 @@ if [[ -n ${NL_PRE:-} && -s $NL_PRE ]]; then
   export PROTON_VERB=run
 fi
 # Fast-forward (runtime/speed): only what Proton starts loads it.
-[[ -n ${NL_SPEED_LIBS:-} ]] && export LD_PRELOAD="$NL_SPEED_LIBS${LD_PRELOAD:+:$LD_PRELOAD}"
+if [[ -n ${NL_SPEED_LIBS:-} ]]; then
+  export LD_PRELOAD="$NL_SPEED_LIBS${LD_PRELOAD:+:$LD_PRELOAD}"
+  unset XDG_CURRENT_DESKTOP XDG_SESSION_DESKTOP   # umu clears LD_PRELOAD if these say gamescope
+fi
 exec "$UMU_RUN" "$@"

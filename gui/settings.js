@@ -11,6 +11,7 @@ function settingsItems() {
   const items = [{ title: 'Looks', label: 'Theme', value: (THEMES.find((t) => t[0] === s.theme) || [])[1], sub: 'Left and right show each one', act: () => nextTheme(), change: nextTheme },
     { label: 'Poster size', value: (POSTERS.find((p) => p[0] === s.posters) || [])[1], sub: 'Also X on the main screen', act: () => nextPoster(), change: nextPoster }];
   const n = everyGame().filter((g) => g.hidden).length;
+  if (!SAVES_ONLY) items.push({ title: 'Screens', label: 'Which screens to play on', open: true, value: 'Change…', sub: 'For playing alone, and for each player in split screen', act: () => openScreens() });
   items.push({ title: 'Games', label: 'What to show', open: true, value: n ? `${n} hidden` : 'Everything', sub: 'Choose which games are in the library', act: openShown });
   items.push({ title: 'Saves', label: 'Folder for exported saves', open: true, value: 'Change…', sub: s.exports, act: () => pickFolder({ title: 'Where should exported saves go?', use: async (p) => { await saveSetting({ exports: p }); toast('New exports go there. Earlier ones stay where they are.', 'good'); } }) });
   if (!s.exportsDefault) items.push({ label: 'Back to the default folder for exports', sub: 'Game Saves in your home folder', act: () => saveSetting({ exports: null }) });
@@ -20,7 +21,8 @@ function settingsItems() {
       { label: 'Stop looking here', act: async () => { await saveSetting({ folders: s.folders.filter((x) => x !== f) }); rescan(); } }, { label: 'Cancel', act: () => {} }]) })),
     { title: s.folders.length ? '' : 'Game folders', label: 'Add a folder…', sub: 'The folder that holds your games, or one game', act: () => pickFolder({ title: 'Where are your games?', use: async (p) => { await saveSetting({ folders: [...S.settings.folders, p] }); toast(`Added ${p}`, 'good'); rescan(); } }) },
     ...(s.defaults ? [] : [{ label: 'Back to the default folders', sub: 'A Games folder in your home folder and on each drive', act: async () => { await saveSetting({ folders: null }); rescan(); } }]),
-    { label: 'Look again now', sub: 'After installing or moving a game', act: async () => { await loadGames(true); toast('Looking for games…'); } },
+    { title: 'Split screen', label: 'Get scripts…', sub: 'Every Nucleus script on hub.splitscreen.me. A game you have also offers its own on its page', act: () => openHub() },
+    { title: 'Library', label: 'Look again now', sub: 'After installing or moving a game', act: async () => { await loadGames(true); toast('Looking for games…'); } },
   ];
 }
 
@@ -60,5 +62,5 @@ const rowScreen = (title, items, at, back) => ({
     render();
   },
 });
-SCREENS.settings = rowScreen('Settings', settingsItems, (n) => (n === undefined ? S.setFocus : (S.setFocus = n)), () => (S.back === 'settings' || S.back === 'shown' ? 'library' : S.back));
+SCREENS.settings = rowScreen('Settings', settingsItems, (n) => (n === undefined ? S.setFocus : (S.setFocus = n)), () => (['settings', 'shown', 'screens'].includes(S.back) ? 'library' : S.back));
 SCREENS.shown = rowScreen('What to show', shownItems, (n) => (n === undefined ? S.shown.focus : (S.shown.focus = n)), () => 'settings');

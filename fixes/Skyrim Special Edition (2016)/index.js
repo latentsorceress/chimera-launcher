@@ -3,8 +3,6 @@
 const FILE = /_([0-9A-F]{8})_\d_((?:[0-9A-F]{2})+)_.*?_(\d{14})_/i;
 
 module.exports = {
-  name: 'Skyrim Special Edition',
-  match: { exe: ['skyrimse.exe', 'skyrimselauncher.exe', 'skse64_loader.exe', 'skyrimtogether.exe'], steamId: [489830] },
   character(file) {
     const m = FILE.exec(file); if (!m) return null;
     const at = m[3].match(/^(\d{4})(\d\d)(\d\d)(\d\d)(\d\d)(\d\d)$/);

@@ -1,4 +1,4 @@
-// The main screen (all games, split screen, saves) and a game's own page. Loaded after app.js.
+// The main screen (all games, saves) and a game's own page. Loaded after app.js.
 'use strict';
 
 const entryOf = (key) => S.entries.find((e) => e.key === key) || null;
@@ -12,9 +12,9 @@ function lastPlayed(t) {
 }
 
 // ---------------------------------------------------------------- main screen
-// Tabs: Games is everything, Split screen what Nucleus and solo split screen offer, Saves the save
-// manager (gui/saves.js). LB and RB switch.
-const TABS = [['games', 'Games'], ['split', 'Split screen'], ['saves', 'Saves']];
+// Tabs: Games is everything, Saves the save manager (gui/saves.js). LB and RB switch. Split screen is
+// on each game's page.
+const TABS = [['games', 'Games'], ['saves', 'Saves']];
 const savesTab = () => S.tab === 'saves';
 function setTab(step) {
   if (SAVES_ONLY) return;
@@ -23,14 +23,10 @@ function setTab(step) {
 }
 const tabs = () => (SAVES_ONLY ? '' : `<nav class="tabs">${glyph('lb')}${TABS.map(([k, name]) => `<span class="tab${S.tab === k ? ' on' : ''}" data-tab="${k}">${name}</span>`).join('')}${glyph('rb')}</nav>`);
 
-// [{ title, tiles: [{ e } a game | { g } a game's saves | { add } ] }]: what the current tab shows.
+// [{ title, tiles: [{ e } a game | { g } a game's saves ] }]: what the current tab shows.
 function sections() {
   if (savesTab()) return [{ title: '', tiles: S.games.map((g) => ({ g })) }];
   const wanted = S.filter.toLowerCase(), list = visible(S.entries).filter((e) => e.name.toLowerCase().includes(wanted));
-  if (S.tab === 'split') {
-    return [{ title: 'Ready to play', tiles: [...list.filter((e) => e.ids.length).map((e) => ({ e })), { add: true }] },
-      { title: 'Nucleus has a script for these', tiles: list.filter((e) => !e.ids.length && e.handlers.length).map((e) => ({ e })) }];
-  }
   if (wanted) return [{ title: `Games with “${S.filter}”`, tiles: list.map((e) => ({ e })) }];
   const recent = list.filter((e) => e.lastPlayed).sort((a, b) => b.lastPlayed - a.lastPlayed).slice(0, 8);
   if (list.length <= recent.length + 2) return [{ title: '', tiles: list.map((e) => ({ e })) }];
@@ -39,7 +35,6 @@ function sections() {
 const allTiles = () => sections().flatMap((s) => s.tiles);
 
 function tile(t, i) {
-  if (t.add) return `<div class="tile add" data-f="${i}"><div class="art"><span class="plus">+</span><span>Get scripts</span></div><div class="label">From the Nucleus hub</div></div>`;
   const name = t.g ? t.g.game : t.e.name, img = t.g ? (t.g.hasCover ? `/art/${t.g.id}` : '') : imageOf(t.e);
   const solo = t.g ? t.g.solo : t.e.ids.length > 0 && t.e.ids.every((id) => (infoOf(id) || {}).solo);
   const missing = t.e && t.e.ids.length && !t.e.playWith && t.e.ids.every((id) => !(infoOf(id) || {}).exe);
@@ -48,7 +43,7 @@ function tile(t, i) {
     ${badge_ ? `<span class="badge${missing ? ' miss' : ''}">${badge_}</span>` : ''}</div><div class="label">${esc(name)}</div></div>`;
 }
 
-const EMPTY = { games: 'No games were found. Add the folder your games are in under Menu > Settings.', split: '', saves: 'Nothing here yet. Games show up once they are set up for split screen.' };
+const EMPTY = { games: 'No games were found. Add the folder your games are in under Menu > Settings.', saves: 'Nothing here yet. Games show up once they are set up for split screen.' };
 SCREENS.library = {
   render() {
     let i = 0;
@@ -61,8 +56,7 @@ SCREENS.library = {
   setFocus(k) { S.lib = Number(k); },
   after() {
     const t = allTiles()[S.lib];
-    const line = !t ? ['', ''] : t.add ? ['Get scripts', 'Browse the game scripts on hub.splitscreen.me and download one']
-      : t.g ? [t.g.game, 'Open it to move, swap or keep its saves']
+    const line = !t ? ['', ''] : t.g ? [t.g.game, 'Open it to move, swap or keep its saves']
         : [t.e.name, [sourceName(t.e), lastPlayed(t.e.lastPlayed), t.e.ids.length ? 'Split screen is set up' : t.e.handlers.length ? 'Split screen available' : ''].filter(Boolean).join(' · ')];
     $('#finfo').innerHTML = `<h2>${esc(line[0])}</h2><p>${esc(line[1])}</p>`;
   },
@@ -80,7 +74,7 @@ SCREENS.library = {
     S.lib = Math.max(0, Math.min(S.lib, list.length - 1));
     if (!list.length) return;
     if (['up', 'down', 'left', 'right'].includes(btn)) S.lib = gridMove(list.length, S.lib, btn);
-    else if (btn === 'a') { const t = list[S.lib]; if (t.add) openHub(); else if (t.g) openSaves(t.g); else openGame(t.e.key); }
+    else if (btn === 'a') { const t = list[S.lib]; if (t.g) openSaves(t.g); else openGame(t.e.key); }
   },
 };
 
@@ -98,7 +92,8 @@ function gameItems() {
   for (const h of e.handlers.slice(0, 4)) items.push({ title: title(), label: 'Get a Nucleus script', value: h.title, sub: `To play together · ${h.verified ? 'verified · ' : ''}${h.downloads.toLocaleString()} downloads · by ${h.author}`, act: (pad) => openDetail(h, pad) });
   if (e.exe && !solo && e.playWith) items.push({ title: title(), label: 'Set up side by side', sub: `Everyone plays their own game, with their own saves${e.antiCheat ? '. This game has anti-cheat, which can stop it from starting this way' : ''}`, act: (pad) => makeSolo({ key: e.key }, pad) });
   if (infos.length) items.push({ title: 'More', label: 'Saves', sub: 'Move, swap or keep the saves of split screen players', act: () => (infos.length === 1 ? openSaves(infos[0]) : choose('Which saves?', '', infos.map((g) => ({ label: g.solo ? 'Side by side' : g.title, sub: g.solo ? 'Everyone in their own game' : 'Playing together', act: () => openSaves(g) })))) });
-  items.push({ title: infos.length ? '' : 'More', label: 'Hide from the library', sub: 'Settings > What to show brings it back', act: () => hideGame(e) });
+  items.push({ title: infos.length ? '' : 'More', label: 'Fixes', sub: 'Add a save, run a script, or put your own here', act: () => openFixes(e) });
+  items.push({ label: 'Hide from the library', sub: 'Settings > What to show brings it back', act: () => hideGame(e) });
   return items;
 }
 SCREENS.game = {

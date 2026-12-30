@@ -6,8 +6,6 @@ const path = require('path');
 const isFile = (p) => { try { return fs.statSync(p).isFile(); } catch { return false; } };
 
 module.exports = {
-  name: 'Skyrim Together Reborn',
-  match: { exe: ['skyrimtogether.exe'] },
   // GE-Proton11-5 then no longer finds the launcher's exception handlers, and the game ends
   // seconds after it starts (exit code 0x406D1388). These versions work; the first one found is used.
   protons: ['GE-Proton11-20-x86_64', 'GE-Proton10-34'],

@@ -1,6 +1,6 @@
 // Fast-forward: loaded into Proton (LD_PRELOAD), it makes the clocks Windows programs see run N times
 // as fast. Only Wine's own code gets the fast clock (ntdll.so and the wineserver), told by who calls:
-// graphics drivers and sound keep the real one, as their deadlines go straight to the kernel.
+// graphics drivers keep the real one, as their deadlines go straight to the kernel. Sound has its own part below.
 // NL_SPEED_FILE names a small file that is shared by a player's processes and written by speed.py:
 //   u32 seq (odd while being written), u32 speed, then real and shown time in ns at the last change.
 // A game that Steam or Lutris started gets it while it runs (inject.py): then there is no such variable,
@@ -19,6 +19,7 @@ extern void *mmap(void *, uptr, int, int, int, long);
 extern char *getenv(const char *);
 extern int close(int);
 extern int mprotect(void *, uptr, int);
+extern int munmap(void *, uptr);
 extern int setenv(const char *, const char *, int);
 struct seg { u32 type;
 #ifdef __x86_64__
@@ -94,15 +95,17 @@ static i64 ahead(u32 *speed) {
   return s + d * k - now;
 }
 
-static int is_wine(const void *caller) {
-  static volatile uptr lo, hi; uptr a = (uptr)caller; struct dl i;
-  if (hi && a >= lo && a < hi) return 1;
+struct range { volatile uptr lo, hi; };
+static int from(const void *caller, struct range *seen, const char *const *w) {
+  uptr a = (uptr)caller; struct dl i;
+  if (seen->hi && a >= seen->lo && a < seen->hi) return 1;
   if (!dladdr(caller, &i) || !i.file) return 0;
   const char *n = i.file; for (const char *p = n; *p; p++) if (*p == '/') n = p + 1;
-  const char *w[] = { "ntdll.so", "wineserver", 0 };
-  for (int k = 0; w[k]; k++) { int j = 0; while (w[k][j] && w[k][j] == n[j]) j++; if (!w[k][j] && !n[j]) { lo = (uptr)i.base; hi = 0; __sync_synchronize(); hi = a + 1; return 1; } }
+  for (int k = 0; w[k]; k++) { int j = 0; while (w[k][j] && w[k][j] == n[j]) j++; if (!w[k][j] && !n[j]) { seen->hi = 0; __sync_synchronize(); seen->lo = (uptr)i.base; __sync_synchronize(); seen->hi = a + 1; return 1; } }
   return 0;
 }
+static int is_wine(const void *caller) { static struct range r; static const char *const w[] = { "ntdll.so", "wineserver", 0 }; return from(caller, &r, w); }
+static int is_sound(const void *caller) { static struct range r; static const char *const w[] = { "winepulse.so", 0 }; return from(caller, &r, w); }
 #define MINE (S && is_wine(__builtin_return_address(0)))
 
 static int shown_clock(int id, struct ts *t, int mine) {
@@ -123,7 +126,8 @@ int __gettimeofday64(struct tv *t, void *z) { (void)z; struct ts x; int r = show
 #endif
 
 // ---- waits: their lengths and deadlines are in shown time, the kernel wants real time
-static u32 speed_now(void) { u32 k = 1; if (S) ahead(&k); return k; }
+static void catch_up(void);
+static u32 speed_now(void) { u32 k = 1; if (S) { catch_up(); ahead(&k); } return k; }
 int usleep(u32 us) { static int (*f)(u32); if (!f) f = real("usleep"); return f(MINE ? us / speed_now() : us); }
 int poll(void *p, uptr n, int ms) { static int (*f)(void *, uptr, int); if (!f) f = real("poll"); if (ms > 0 && MINE) ms = (ms + (int)speed_now() - 1) / (int)speed_now(); return f(p, n, ms); }
 #ifdef __x86_64__
@@ -163,7 +167,66 @@ static i64 to_real(i64 deadline) {   // a deadline on a shown clock -> on the re
   return left <= 0 ? now : now + idiv(left, k);
 }
 // ntsync (Wine's own waits): struct ntsync_wait_args starts with the deadline.
+// Wine opens its sound driver so that it finds libpulse before this library. So its calls are redirected
+// (redirect), when the speed changes: by then it is loaded.
+static int redirect(struct module *m, uptr size, void *count);
+#ifdef __x86_64__
+// Newer Protons read the processor's own counter for QueryPerformanceCounter and timeGetTime, without
+// asking the system. The Windows function is then sent back through the system call, whose clock is the
+// shown one. It starts with an 8-byte instruction that does nothing and is there to be replaced like this.
+extern long read(int, void *, uptr);
+#define U16(p) (*(const unsigned short *)(p))
+#define U32(p) (*(const u32 *)(p))
+static uptr pe_export(uptr b, const char *name) {
+  u32 dir = U32(b + U32(b + 60) + 24 + 112); if (!dir) return 0;
+  uptr e = b + dir; u32 n = U32(e + 24);
+  for (u32 i = 0; i < n; i++) { const char *x = (const char *)(b + U32(b + U32(e + 32) + 4 * i)); int j = 0; while (x[j] && x[j] == name[j]) j++; if (!x[j] && !name[j]) return b + U32(b + U32(e + 28) + 4 * U16(b + U32(e + 36) + 2 * i)); }
+  return 0;
+}
+// Where the 64-bit ntdll.dll is: the start of its first mapping.
+static uptr find_dll(void) {
+  static const char want[] = "x86_64-windows/ntdll.dll"; const int len = sizeof want - 1;
+  static char buf[4096]; char tail[sizeof want]; int fd = open("/proc/self/maps", 0x80000), have = 0; long n; uptr addr = 0, found = 0; int start = 1;
+  if (fd < 0) return 0;
+  while (!found && (n = read(fd, buf, sizeof buf)) > 0) for (long i = 0; i < n && !found; i++) {
+    char c = buf[i];
+    if (c == '\n') { int k = have == len; for (int j = 0; k && j < len; j++) k = tail[j] == want[j]; if (k) found = addr; addr = 0; start = 1; have = 0; continue; }
+    if (start) { int d = c >= '0' && c <= '9' ? c - '0' : c >= 'a' && c <= 'f' ? c - 'a' + 10 : -1; if (d < 0) start = 0; else addr = addr << 4 | (uptr)d; }
+    if (have == len) { for (int j = 1; j < len; j++) tail[j - 1] = tail[j]; tail[len - 1] = c; } else tail[have++] = c;
+  }
+  close(fd); return found;
+}
+static void fast_counter(void) {
+  static u32 tried; if (__atomic_exchange_n(&tried, 1, __ATOMIC_SEQ_CST)) return;
+  uptr b = find_dll(); if (!b || U16(b) != 0x5a4d) return;
+  uptr f = pe_export(b, "RtlQueryPerformanceCounter"), nt = pe_export(b, "NtQueryPerformanceCounter");
+  if (!f || !nt || (f & 7) || *(const u64 *)f != 0x0000000024a48d48ull) return;   // lea 0(%rsp),%rsp
+  int counter = 0; const unsigned char *c = (const unsigned char *)f;
+  for (int i = 8; i < 0x400 && !counter; i++) counter = c[i] == 0x0f && (c[i + 1] == 0x31 || (c[i + 1] == 0x01 && c[i + 2] == 0xf9));   // rdtsc, rdtscp
+  if (!counter) return;
+  unsigned char *p = 0;   // within reach of a short jump; never on top of something else
+  for (uptr k = 1; k < 4096 && !p; k++) { uptr at = b - k * 0x10000; void *m = mmap((void *)at, 4096, 3, 0x100022, -1, 0); if (m == (void *)at) p = m; else if (m != (void *)-1l) munmap(m, 4096); }
+  if (!p) return;
+  static const unsigned char stub[] = { 0x48, 0x83, 0xec, 0x28, 0x31, 0xd2, 0xff, 0x15, 10, 0, 0, 0, 0xb8, 1, 0, 0, 0, 0x48, 0x83, 0xc4, 0x28, 0xc3 };   // NtQueryPerformanceCounter(counter, NULL); return 1
+  for (uptr i = 0; i < sizeof stub; i++) p[i] = stub[i];
+  *(volatile uptr *)(p + 22) = nt;
+  if (mprotect(p, 4096, 5)) return;
+  uptr page = f & ~4095ul; if (mprotect((void *)page, 4096, 7)) return;
+  u32 rel = (u32)((uptr)p - (f + 5));
+  __atomic_store_n((u64 *)f, 0xe9ull | (u64)rel << 8 | 0x909090ull << 40, __ATOMIC_SEQ_CST);
+  mprotect((void *)page, 4096, 5);
+}
+#endif
+static void catch_up(void) {
+  static volatile u32 done; u32 now = S->seq; int n = 0;
+  if (now == done || S->speed < 2) return;
+  done = now; dl_iterate_phdr(redirect, &n);
+#ifdef __x86_64__
+  fast_counter();
+#endif
+}
 static int wait_ioctl(int (*f)(int, uptr, void *), int fd, uptr req, void *arg, int mine) {
+  if (mine) catch_up();
   if (mine && ((req >> 8) & 0xff) == 'N' && ((req & 0xff) == 0x82 || (req & 0xff) == 0x83)) {
     struct wait { u64 timeout, objs; u32 count, index, flags, owner, alert, pad; } *a = arg;
     if (a->timeout != ~0ull) {
@@ -182,6 +245,7 @@ int __ioctl_time64(int fd, uptr req, void *arg) { static int (*f)(int, uptr, voi
 // fsync and WaitOnAddress. FUTEX_WAIT has a length, FUTEX_WAIT_BITSET and futex_waitv a deadline.
 long syscall(long nr, long a, long b, long c, long d, long e, long g) {
   static long (*f)(long, long, long, long, long, long, long); if (!f) f = real("syscall");
+  if (MINE) catch_up();
 #ifdef __x86_64__
   if (S && (nr == SYS_futex || nr == 449) && d && is_wine(__builtin_return_address(0))) {
     struct ts x, *t = (struct ts *)d; i64 ns = t->s * G + t->n; int op = (int)b & 127;
@@ -204,6 +268,30 @@ long syscall(long nr, long a, long b, long c, long d, long e, long g) {
   return f(nr, a, b, c, d, e, g);
 }
 
+// ---- sound: scenes wait for the end of what is said, so it has to go as fast. Wine's sound driver moves a
+// game's sound on by one period at a time, with a timer of libpulse. That timer gets the shown clock, and
+// only every Nth sample is played.
+// Only the driver's own calls get here, through redirect(): who called can't be told from the return address,
+// as the driver ends some of its functions with a jump to these.
+extern void *dlopen(const char *, int);
+static void *pulse(const char *name) { static void *h; if (!h) h = dlopen("libpulse.so.0", 5); return h ? dlsym(h, name) : 0; }   // 5: only if it is loaded
+static u64 sound_rtclock_now(void) { static u64 (*f)(void); if (!f) f = pulse("pa_rtclock_now"); u64 t = f(); return t + (u64)idiv(ahead(0), 1000); }
+static void *sound_context_rttime_new(void *c, u64 us, void *cb, void *user) { static void *(*f)(void *, u64, void *, void *); if (!f) f = pulse("pa_context_rttime_new"); return f(c, (u64)idiv(to_real((i64)us * 1000), 1000), cb, user); }
+static void sound_context_rttime_restart(void *c, void *e, u64 us) { static void (*f)(void *, void *, u64); if (!f) f = pulse("pa_context_rttime_restart"); f(c, e, (u64)idiv(to_real((i64)us * 1000), 1000)); }
+static int sound_stream_get_time(void *s, u64 *us) { static int (*f)(void *, u64 *); if (!f) f = pulse("pa_stream_get_time"); int r = f(s, us); if (!r && us) *us += (u64)idiv(ahead(0), 1000); return r; }
+static int sound_stream_write(void *s, const void *data, uptr n, void *done, i64 offset, int seek) {
+  static int (*f)(void *, const void *, uptr, void *, i64, int); static const void *(*spec)(void *); static uptr (*size)(const void *);
+  if (!f) { spec = pulse("pa_stream_get_sample_spec"); size = pulse("pa_frame_size"); f = pulse("pa_stream_write"); }
+  u32 k = !done && !offset && !seek ? speed_now() : 1; const void *ss = k > 1 && spec && size ? spec(s) : 0; uptr frame = ss ? size(ss) : 0;
+  if (!frame || frame > 256) return f(s, data, n, done, offset, seek);
+  char out[4096]; const char *in = data; uptr have = 0;
+  for (uptr at = 0; at + frame <= n; at += frame * k) {
+    for (uptr b = 0; b < frame; b++) out[have++] = in[at + b];
+    if (have + frame > sizeof out) { int r = f(s, out, have, 0, 0, 0); if (r) return r; have = 0; }
+  }
+  return have ? f(s, out, have, 0, 0, 0) : 0;
+}
+
 // ---- loading
 static const struct { const char *name; void *to; } HOOKS[] = {
 #define H(f) { #f, (void *)f }
@@ -213,12 +301,15 @@ static const struct { const char *name; void *to; } HOOKS[] = {
 #else
   H(__clock_gettime64), H(__gettimeofday64), H(__select64), H(__ioctl_time64),
 #endif
+#define P(f) { "pa_" #f, (void *)sound_##f }
+  P(rtclock_now), P(context_rttime_new), P(context_rttime_restart), P(stream_get_time), P(stream_write),
 };
 static int same(const char *a, const char *b) { while (*a && *a == *b) a++, b++; return *a == *b; }
 static int redirect(struct module *m, uptr size, void *count) {
   const uptr *d = 0; (void)size;
   for (int i = 0; i < m->n; i++) if (m->segs[i].type == 2) d = (const uptr *)(m->base + m->segs[i].addr);
-  if (!d || !is_wine((const void *)d)) return 0;
+  int sound = d && is_sound((const void *)d);
+  if (!d || (!sound && !is_wine((const void *)d))) return 0;
   uptr v[38] = { 0 };
   for (; d[0]; d += 2) if (d[0] < 38) v[d[0]] = d[1];
 #define AT(x) ((x) < m->base ? (x) + m->base : (x))   // glibc turns these into addresses on some systems
@@ -230,7 +321,7 @@ static int redirect(struct module *m, uptr size, void *count) {
     for (uptr k = 0; k < list[l][1] / sizeof *r; k++) {
       if (TYPE(r[k].info) != 6 && TYPE(r[k].info) != 7) continue;
       const char *n = names + syms[SYM(r[k].info)].name;
-      for (uptr h = 0; h < sizeof HOOKS / sizeof *HOOKS; h++) if (same(n, HOOKS[h].name)) {
+      for (uptr h = 0; h < sizeof HOOKS / sizeof *HOOKS; h++) if (same(n, HOOKS[h].name) && sound == (n[0] == 'p' && n[1] == 'a')) {
         void **slot = (void **)(m->base + r[k].at); uptr page = (uptr)slot & ~4095ul;
         if (mprotect((void *)page, 4096, 3)) break;   // left writable: others may share the page
         __atomic_store_n(slot, HOOKS[h].to, __ATOMIC_SEQ_CST); ++*(int *)count;

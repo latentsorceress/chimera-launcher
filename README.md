@@ -92,7 +92,7 @@ If you use `sunshine-app`, put the AppImage where it will stay first, and run it
 3. For split screen, press **A** on each controller to join, then start it.
 4. During a game, hold **View + Menu** for a moment on any controller: it pauses, and the [pause menu](#during-a-game) can end it.
 
-With one player, a game always starts the normal way, with your own saves. **Menu → Steam Big Picture** opens Big Picture; hold View + Menu to come back.
+With one player, a game always starts the normal way, with your own saves. **Menu → Steam Big Picture** opens Big Picture; hold View + Menu to come back. Steam games also start in Big Picture, which closes again after the game unless it was already open.
 
 ## GUI (controller first; mouse and keyboard work too)
 
@@ -106,8 +106,7 @@ After `sunshine-app`, restart Sunshine once so that it re-reads its app list. La
 
 | Screen | Controls |
 |---|---|
-| **Games**: everything, recently played first | A opens a game's page, Y searches, X changes the poster size, LB/RB switch tabs, Menu (Start) opens the menu |
-| **Split screen** tab | The games that are set up, those with a script on the hub, and **Get scripts** to browse them all |
+| **Games**: everything, recently played first | A opens a game's page, Y searches, X changes the poster size, LB/RB switch to **Saves**, Menu (Start) opens the menu |
 | **Saves** tab: the [save manager](#saves) | A opens a game's saves |
 | **A game's page** | Play, split screen, saves, and hiding the game |
 | **Game lobby** | Everyone presses **A on their own controller** to join, in player order. One person can play with the keyboard and mouse instead: pick **Keyboard & mouse player** or click the empty join slot. B leaves (player 1's B goes back). The d-pad changes the handler's options, the screen split, private LAN or real network, and Proton game fixes. Start starts the game. Settings are remembered per game. |
@@ -132,7 +131,8 @@ The library shows every game installed in Steam, everything installed in Lutris 
 
 * **Pause menu:** hold **View + Menu** (Create + Options on PlayStation, − and + on Nintendo) for half a second. Every player's game is frozen, and the menu fills the part of the screen of the player who opened it: resume, keyboard, fast-forward, or end the session. If the games are still starting, it ends the session. It works the same for games started the normal way.
 * **Keyboard:** choose it in the pause menu, or hold both sticks in. It fills that player's part of the screen, with their number and colour and its own text field, and only their game is frozen. **Done** puts the text in the game's field; the **Replace / Add** key says whether what is there is removed first.
-* **Fast-forward** makes the game's clock run 2, 4 or 8 times as fast, for scenes that cannot be skipped, until the next pause. Videos and speech that follow their sound may keep their normal speed, and games on a shared LAN may need **Everyone**. It needs `runtime/speed/build.sh` to have been run when used from the source folder (the AppImage has it).
+* **Screens** (Settings > Which screens to play on, also in a game's lobby): the screen that games open on when you play alone, and a screen for each player in split screen, such as two players sharing a big one and a third on a small one. Each number of players has its own setup. Every monitor shows its number while the page is open. If a chosen screen is not connected, the main one is used. KDE Plasma only. Moonlight shows only the screen that Sunshine is set to capture.
+* **Fast-forward** is a switch in the pause menu: on, the game runs 2, 4 or 8 times as fast, sound included, for scenes that cannot be skipped. It stays on, also after pausing, until you switch it off there. A yellow frame shows while it is on. Games on a shared LAN may need **Everyone**. It needs `runtime/speed/build.sh` to have been run when used from the source folder (the AppImage has it).
 * For a game that Steam or Lutris started, fast-forward is added to the running game the first time it is used, and nothing is changed before that. It is for Windows games only and not offered for games with EasyAntiCheat or BattlEye. **Do not use it in online games**: they can see it as cheating. It needs `kernel.yama.ptrace_scope` 0, the default on Fedora and SteamOS.
 * In a game started the normal way, the keyboard types through a virtual keyboard, which needs write access to `/dev/uinput` (Steam and Sunshine set that up).
 * Freezing one player for long can make the others lose the connection in LAN games.
@@ -175,6 +175,7 @@ Details:
 * Folders named after a Steam ID (Borderlands 2, Halo) are renamed for the player who gets them. A game that also checks the ID inside the file may still refuse it.
 * Saves come from the folder the handler names, else from a game fix in [`fixes/`](fixes/README.md) or the Ludusavi manifest.
 * Where solo games keep their saves comes from the [Ludusavi manifest](https://github.com/mtkennerly/ludusavi-manifest), downloaded once a week and searched on your PC. For games that aren't from Steam, **Save folder → Choose the folder myself** sets your own save folder by hand.
+* Lutris links a game's Documents folder to yours with its own Wine, but cuts that link when it first runs the game with Proton, and the game starts without saves. **Play** links that game's folder back if its saves are in your Documents. If there are files in both places, nothing is changed and the log says where they are.
 * Portal 2's Steam saves are not found yet: Steam keeps them in the game's folder, not in its cloud folder.
 * A player who has never played a game is listed as **Not set up yet** until they are set up.
 
@@ -199,7 +200,9 @@ Useful `play` flags:
 | `-o KEY=VALUE` | Set a handler option. |
 | `--game-path PATH` | Use this path when the game isn't found automatically. It is remembered. |
 | `--layout rows\|cols` | Choose the tiling for 2 players. |
-| `--stagger S` | Wait S seconds between starts. |
+| `--screens A,A,B` | The screen of each player, e.g. `DP-1,DP-1,HDMI-A-1`. The default is what is set in the GUI. |
+| `--split SCREEN=KIND` | How one screen is divided: `auto`, `rows` or `cols`. |
+| `--stagger S` | Wait S seconds between starts. The default is the script's pause, but 3 seconds at most: each player is separate here. Use a longer one if a game needs it. |
 | `--host-network` | Use the real network instead of the private LAN. Needed for internet play. |
 | `--no-protonfixes` | Skip GE-Proton's per-game fixes, for when one hangs. Borderlands 2's PhysX installer does. |
 | `--dry-run` | Prepare the instances and print the sandbox commands without starting anything. |
@@ -209,7 +212,12 @@ To end a session, close the windows or press Ctrl+C.
 
 ## Game fixes
 
-What a few games need beyond their script is in [`fixes/`](fixes/README.md), one file per game. You can add your own in `~/.config/nucleus-linux/fixes/`.
+Everything special about one game is in one folder, `Name (Year)`, in [`fixes/`](fixes/README.md): what the app does by itself, saves to add and scripts to run. Your own go in `~/.config/nucleus-linux/fixes/`, in folders of the same form.
+
+**A game's page > Fixes** shows them:
+
+* **Saves to add:** adds a save to a player or to your own game. The saves that are there stay, and a player's are also kept under **Earlier copies**. **Keep a save here…** puts one of a player's, your own or a folder's saves in the game's folder. Skyrim comes with one from shortly before you choose your appearance, which needs only the base game.
+* **Scripts:** runs a `.sh`, `.py` or `.js` file for the player you pick, and shows what it says. **Add a script…** copies one into the folder. Scripts can do anything you can do, so only add ones you trust.
 
 ## Game notes
 
@@ -223,7 +231,7 @@ What a few games need beyond their script is in [`fixes/`](fixes/README.md), one
 ### Skyrim Together Reborn
 
 * Skyrim Together loads SKSE and its plugins by itself. The launcher is given `SkyrimSE.exe`, so it does not ask for it.
-* It needs GE-Proton11-20 (`GE-Proton11-20-x86_64`) or GE-Proton10-34, and picks one of those by itself (`fixes/skyrim-together`). With GE-Proton11-5 it closes seconds after starting. Setting `PROTONPATH` overrides the choice.
+* It needs GE-Proton11-20 (`GE-Proton11-20-x86_64`) or GE-Proton10-34, and picks one of those by itself (`fixes/Skyrim Together Reborn (2022)`). With GE-Proton11-5 it closes seconds after starting. Setting `PROTONPATH` overrides the choice.
 * Each player gets a Wine prefix only for this game (`prefixes/skyrimtogether-pN`): old Visual C++ files in the shared ones crash SKSE plugins such as RaceMenu.
 * **No keyboard needed:** the server starts with player 1, and each player joins it a few seconds after loading a save or starting a new game. A failed or lost connection is retried. This is a small script added to each player's temporary copy of the Skyrim Together UI (`runtime/skyrim-together-autojoin.js`), never to your install.
 * All players get the mods enabled in your own game: `Plugins.txt` is copied from the Steam prefix at each start.

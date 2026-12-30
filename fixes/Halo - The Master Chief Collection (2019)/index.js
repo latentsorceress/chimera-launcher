@@ -2,8 +2,6 @@
 const hex = (s) => Buffer.from(s.replace(/\s+/g, ''), 'hex');
 
 module.exports = {
-  name: 'Halo: The Master Chief Collection',
-  match: { steamId: [976730] },
   patches: [{
     name: 'network set to LAN',
     manual: 'choose LAN in Settings > Network in every window',

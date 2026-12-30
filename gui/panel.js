@@ -20,7 +20,13 @@ function items() {
   const i = S.info, split = i.kind === 'split', out = [{ label: 'Resume', act: () => act('resume') }];
   if (i.keyboard) out.push({ label: 'Keyboard', sub: 'Type something into your game, such as a name', act: () => { S.screen = 'keyboard'; } });
   if (i.forward) {
-    out.push({ label: 'Fast-forward', value: `${S.speed}×`, sub: `For scenes that cannot be skipped. Pause again to stop it${split ? '' : '. Do not use it in online games'}`, change: (d) => { const l = [2, 4, 8]; S.speed = l[(l.indexOf(S.speed) + d + 3) % 3]; }, act: () => act('forward', { speed: S.speed, everyone: S.everyone }) });
+    // A switch: it stays on, also after pausing, until it is turned off here.
+    const all = Object.keys(i.speeds), who = S.everyone ? all : [String(N)], on = who.some((n) => i.speeds[n] > 1);
+    out.push({ label: 'Fast-forward', value: on ? 'On' : 'Off', on, toggle: true, sub: on ? 'Turns it off and resumes' : `Turns it on and resumes. It stays on until you turn it off here${split ? '' : '. Do not use it in online games'}`, act: () => act('forward', { speed: on ? 1 : S.speed, everyone: S.everyone }) });
+    out.push({ label: 'Fast-forward speed', value: `${S.speed}×`, change: async (d) => {
+      const l = [2, 4, 8]; S.speed = l[(l.indexOf(S.speed) + d + 3) % 3];
+      if (on) try { await api('/api/panel', { act: 'forward', speed: S.speed, everyone: S.everyone, stay: true }); for (const n of who) i.speeds[n] = S.speed; } catch (e) { S.note = e.message; render(); }
+    } });
     if (split && i.players > 1) out.push({ label: 'Fast-forward for', value: S.everyone ? 'Everyone' : 'Only me', change: () => { S.everyone = !S.everyone; } });
   }
   if (!i.forward && i.forwardNote) out.push({ label: 'Fast-forward', sub: i.forwardNote, off: true, act: () => {} });
@@ -30,7 +36,7 @@ function items() {
 }
 const menu = {
   html: () => `<p class="title"><b>Paused</b> ${esc(S.info.game)}${S.info.kind === 'split' && S.info.players > 1 ? ' · everyone’s game is paused' : ''}</p>
-    <div class="menu">${items().map((it, n) => `<div class="row${n === S.focus ? ' focus' : ''}${it.danger ? ' danger' : ''}${it.off ? ' off' : ''}" data-k="${n}"><span class="name">${esc(it.label)}${it.sub ? `<small>${esc(it.sub)}</small>` : ''}</span>${it.value ? `<span class="value"><span class="arrow">◀</span>${esc(it.value)}<span class="arrow">▶</span></span>` : ''}</div>`).join('')}</div>`,
+    <div class="menu">${items().map((it, n) => `<div class="row${n === S.focus ? ' focus' : ''}${it.danger ? ' danger' : ''}${it.off ? ' off' : ''}" data-k="${n}"><span class="name">${esc(it.label)}${it.sub ? `<small>${esc(it.sub)}</small>` : ''}</span>${it.toggle ? `<span class="switch${it.on ? ' on' : ''}">${esc(it.value)}</span>` : it.value ? `<span class="value"><span class="arrow">◀</span>${esc(it.value)}<span class="arrow">▶</span></span>` : ''}</div>`).join('')}</div>`,
   hints: () => hint('a', 'Select') + hint('dpad', 'Move') + hint('b', 'Resume'),
   pick(k) { S.focus = Number(k); },
   press(btn) {
@@ -111,6 +117,7 @@ addEventListener('DOMContentLoaded', async () => {
     const [{ settings }, info] = await Promise.all([api('/api/settings'), api('/api/panel?player=' + N)]);
     document.body.dataset.theme = settings.theme;
     document.body.style.setProperty('--pc', info.kind === 'split' ? `var(--p${((N - 1) % 8) + 1})` : 'var(--accent)');
+    const mine = (info.speeds || {})[N]; if (mine > 1) S.speed = mine;
     S.info = info; S.note = info.note || ''; S.screen = info.mode; padType = info.type || 'xbox'; render();
   } catch { return window.close(); }
   const es = new EventSource('/api/events?panel=' + N);
