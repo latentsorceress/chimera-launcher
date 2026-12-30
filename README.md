@@ -9,28 +9,29 @@ Chimera puts the games you have in Steam, Lutris and your own folders in one ful
 * **Play side by side**, everyone in their own copy with their own saves, in games without LAN play or a script (a few Steam games need the real Steam and close right away, such as No Man's Sky)
 * **Pause everything** with View + Menu, for an on-screen keyboard and fast-forward through scenes that can't be skipped
 * **Choose the screens**: one for each player, or several players sharing a big one
-* **Manage saves**: copy, swap, keep and export them
+* **Manage saves**: copy, swap, keep and export them, or inject one you downloaded
 
 ## Requirements
 
 * The games themselves, installed through Steam or Lutris, or in a folder of your own
 * [umu-launcher](https://github.com/Open-Wine-Components/umu-launcher) and [GE-Proton](https://github.com/GloriousEggroll/proton-ge-custom), by default `GE-Proton11-5-x86_64` in `~/.local/share/Steam/compatibilitytools.d/` (set `PROTONPATH` to use another)
-* bubblewrap, util-linux, iproute2, unzip and python3
+* bubblewrap, util-linux, iproute2, curl, unzip, sqlite and python3
+* For saves in .7z or .rar files: 7zip or unrar
 * Chromium (or Firefox), for the interface
 * node 18 or newer, unless you use the AppImage
 
-Recommended: **KDE Plasma**, which places the players' windows and is needed to choose screens, and **gamescope**, which gives each player their own window.
+Recommended: **KDE Plasma**, which places the players' windows and is needed to choose screens, **xprop**, which keeps Steam's Big Picture out of the way, and **gamescope**, which gives each player their own window.
 
 ## Install
 
 ```sh
-git clone git@github.com:latentsorceress/chimera-launcher.git
+git clone https://github.com/latentsorceress/chimera-launcher.git
 cd chimera-launcher
 runtime/speed/build.sh       # for fast-forward; needs gcc
 bin/chimera-launcher gui
 ```
 
-Or build an AppImage, one file that includes node, with `packaging/appimage/build.sh`. It ends up in `dist/`.
+Or build an AppImage, one file that includes node, with `packaging/appimage/build.sh` (needs gcc, curl, xz and squashfs-tools). It ends up in `dist/`.
 
 **For Moonlight**, run `bin/chimera-launcher sunshine-app` once and restart Sunshine. Chimera is then in Moonlight's list. Do this again if you move the folder or the AppImage.
 

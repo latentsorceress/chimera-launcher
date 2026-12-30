@@ -23,18 +23,25 @@ Each part follows what Nucleus does on Windows:
 | Game handlers and their assets | Their authors, downloaded unmodified from [hub.splitscreen.me](https://hub.splitscreen.me) when you install one |
 | Goldberg Steam emulator | The build shipped in the Nucleus repository, downloaded from there at a pinned commit |
 | Running Windows games | [Proton](https://github.com/ValveSoftware/Proton) / [GE-Proton](https://github.com/GloriousEggroll/proton-ge-custom), through [umu-launcher](https://github.com/Open-Wine-Components/umu-launcher) |
+| Mods that some games need, such as the widescreen fix for Need for Speed: Most Wanted | Public repositories on GitHub, downloaded at a pinned version when you first play ([`fixes/`](../fixes/README.md)) |
 | Windows, sandboxes | [gamescope](https://github.com/ValveSoftware/gamescope), [bubblewrap](https://github.com/containers/bubblewrap) |
 | **This repository** | The Linux implementation of the handler API, the launcher that ties the parts above together, and the GUI |
 
-This repository does not contain Nucleus itself, any handlers, emulator files or games.
+This repository does not contain Nucleus itself, any handlers, emulator files, games or other people's saves.
 
 ## Tested so far
 
 * All 600 most-downloaded hub handlers load and run their setup code without errors.
 * **Halo MCC:** 2 players, end to end. Both instances run in separate sandboxes and network namespaces, are tiled by KWin, and shut down cleanly. Finding and joining each other over the private LAN works. The game install was untouched.
+* **Need for Speed: Most Wanted (2005):** 2 players. Joining over the private LAN and starting a race works side by side. Stacked, menus and single races were tried.
 * **Borderlands 2:** 2 players with `--no-protonfixes` (the PhysX fix hangs under Wine). Both instances loaded in separate sandboxes, with separate Goldberg identities. Gameplay and LAN join are not yet verified.
 * **Portal 2:** prepares correctly (`--dry-run`) but has not been launched.
 * **Fallout: New Vegas:** the hub handler is for the NV Multiplayer mod, which must be installed first. The tool says so.
+
+Without a handler, each player in their own copy:
+
+* **Skyrim Special Edition** works.
+* **No Man's Sky** closes right after it starts, because it needs the real Steam client.
 
 ## Not supported (yet)
 

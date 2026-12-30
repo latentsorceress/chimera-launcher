@@ -113,7 +113,7 @@ Details:
 
 ## Game fixes
 
-Everything special about one game is in one folder, `Name (Year)`, in [`fixes/`](../fixes/README.md): what the app does by itself, saves to add and scripts to run. Your own go in `~/.config/chimera-launcher/fixes/`, in folders of the same form.
+Everything special about one game is in one folder, `Name (Year)`, in [`fixes/`](../fixes/README.md): what the app does by itself, saves to inject and scripts to run. Your own go in `~/.config/chimera-launcher/fixes/`, in folders of the same form.
 
 **A game's page > Fixes** shows them:
 
@@ -136,7 +136,7 @@ Only games that need something special are listed here. All others use the same 
 * **Player 1:** **LAN Play**, **Create Server**, enter a name, then **Quick Race**, a race type, and **Create Game** when no match is found.
 * **Player 2:** **LAN Play**, pick player 1's server, enter another name, then **Quick Race** and the same race type. The race starts by itself after a countdown.
 * **Unlock everything** in the game's lobby opens all cars, parts and tracks for everyone. Turn it off for a normal career; progress saved while it was on can keep them.
-* The picture fills each part of the screen, side by side too, with [ThirteenAG's widescreen fix](https://github.com/ErjonKurti/NFS-MW-Widescreen). It is downloaded at the first start.
+* The picture fills each part of the screen, side by side too, with [ThirteenAG's widescreen fix](https://github.com/ErjonKurti/NFS-MW-Widescreen). It is downloaded at the first start, so that one needs internet.
 
 ### Skyrim Together Reborn
 

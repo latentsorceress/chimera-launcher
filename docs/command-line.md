@@ -1,6 +1,6 @@
 # Command line
 
-Everything the GUI does can also be done from a terminal. `chimera-launcher` without arguments lists all commands.
+Games can also be set up and played from a terminal. Saves and game fixes are managed in the GUI. `chimera-launcher` without arguments lists all commands.
 
 ```sh
 chimera-launcher search borderlands          # find handlers on the hub
@@ -24,6 +24,7 @@ Useful `play` flags:
 | `--screens A,A,B` | The screen of each player, e.g. `DP-1,DP-1,HDMI-A-1`. The default is what is set in the GUI. |
 | `--split SCREEN=KIND` | How one screen is divided: `auto`, `rows` or `cols`. |
 | `--stagger S` | Wait S seconds between starts. The default is the script's pause, but 3 seconds at most: each player is separate here. Use a longer one if a game needs it. |
+| `--no-gamescope` | Use plain Wine windows instead of one gamescope window per player. |
 | `--host-network` | Use the real network instead of the private LAN. Needed for internet play. |
 | `--no-protonfixes` | Skip GE-Proton's per-game fixes, for when one hangs. Borderlands 2's PhysX installer does. |
 | `--dry-run` | Prepare the instances and print the sandbox commands without starting anything. |
