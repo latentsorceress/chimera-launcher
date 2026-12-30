@@ -94,6 +94,7 @@ function setupItems() {
   const alone = playsAlone();
   const items = [{ k: 'start', label: alone ? 'Play alone' : 'Start game', primary: true, disabled: !alone && (!g.exe || !s.joined.length || !!g.error) }];
   if (!g.exe) items.push({ k: 'locate', label: 'Find the game folder', desc: `Point to the folder that holds ${g.exeName}. It only needs to be done once.` });
+  if (g.notes && !g.solo) items.push({ k: 'notes', label: 'How to play', value: 'From the script', desc: 'What its author says about starting and joining a game together.' });
   const kbm = s.joined.indexOf(KBM);
   items.push({ k: 'kbm', label: 'Keyboard & mouse player', value: kbm >= 0 ? `Player ${kbm + 1}` : 'Not playing', cycle: true,
     desc: "Lets one person play with this PC's keyboard and mouse. They control whichever game window has focus: click their window to give it focus." });
@@ -102,6 +103,7 @@ function setupItems() {
     if (o.type === 'bool') value = /^(true|1|yes)$/i.test(value) ? 'On' : 'Off';
     items.push({ k: 'opt', o, label: o.name, value, desc: o.desc, cycle: o.type !== 'text' });
   }
+  if (g.exe && !g.error) items.push({ k: 'prepare', label: 'Set up players', value: 'Without starting', desc: "Makes the players' Windows folders (Wine prefixes) now, without starting the game. The first start is then faster, and saves can be added before it." });
   items.push({ k: 'saves', label: 'Saves', value: 'Move, swap or keep', desc: "Copy in your Steam saves or someone else's, swap saves when people change places, or start a player from the beginning." });
   if (g.solo) items.push({ k: 'program', label: 'Game program', value: g.exeName, desc: 'The program that is started. Change it if the wrong one opens, such as a launcher.' });
   items.push({ k: 'layout', label: 'Screen split', value: (LAYOUTS.find((l) => l[0] === s.layout) || LAYOUTS[0])[1], cycle: true,
@@ -149,7 +151,7 @@ const setup = {
     const g = S.setup.game;
     let d = it && it.desc ? it.desc : '';
     const alone = playsAlone();
-    if (it && it.k === 'start') d = alone ? `With one player, the game starts the normal way with ${alone.playWith} and your own saves. For split screen, the others press A on their controller first.` : g.error ? g.error : !g.exe ? `${g.exeName} was not found in your Steam libraries or Lutris.` : !S.setup.joined.length ? 'Everyone who wants to play presses A on their controller. One person can play with the keyboard and mouse instead.' : `${S.setup.joined.length} player${S.setup.joined.length > 1 ? 's' : ''} ready.${S.setup.joined.some(realPad) ? ' During the game, hold View + Menu (the two small middle buttons) to pause. To type, such as a name, hold both sticks in.' : ''}${g.notes ? '\n\nNotes from the script: ' + g.notes.slice(0, 300) : ''}`;
+    if (it && it.k === 'start') d = alone ? `With one player, the game starts the normal way with ${alone.playWith} and your own saves. For split screen, the others press A on their controller first.` : g.error ? g.error : !g.exe ? `${g.exeName} was not found in your Steam libraries or Lutris.` : !S.setup.joined.length ? 'Everyone who wants to play presses A on their controller. One person can play with the keyboard and mouse instead.' : `${S.setup.joined.length} player${S.setup.joined.length > 1 ? 's' : ''} ready.${S.setup.joined.some(realPad) ? ' During the game, hold View + Menu (the two small middle buttons) to pause. To type, such as a name, hold both sticks in.' : ''}${g.notes ? '\n\nNotes from the script: ' + (g.notes.length > 300 ? g.notes.slice(0, g.notes.lastIndexOf(' ', 280)) + '… The rest is under How to play.' : g.notes) : ''}`;
     $('#sdesc').textContent = d;
   },
   onButton(pad, btn) {
@@ -166,6 +168,8 @@ const setup = {
       }
       if (it.k === 'start') startGame();
       else if (it.k === 'locate') openFolder(s.game);
+      else if (it.k === 'prepare') return setUpPlayers(s);
+      else if (it.k === 'notes') return confirmBox('How to play', s.game.notes, [{ label: 'Close', act: () => {} }]);
       else if (it.k === 'saves') openSaves(s.game);
       else if (it.k === 'screens') openScreens(s.joined.length);
       else if (it.k === 'program') return pickProgram(`id=${s.game.id}`, (rel) => makeSolo({ id: s.game.id, rel }, pad, s.joined));
@@ -185,6 +189,37 @@ const setup = {
     if (btn === 'start' && (s.joined.includes(pad) || !realPad(pad))) startGame();
   },
 };
+// Makes the prefixes of the first players without starting the game.
+async function setUpPlayers(s) {
+  const g = s.game, { ready } = await api('/api/prepared?id=' + g.id);
+  const list = (n) => Array.from({ length: n }, (_, i) => i + 1).filter((x) => !ready.includes(x));
+  const names = (l) => (l.length > 1 ? `Players ${l.slice(0, -1).join(', ')} and ${l[l.length - 1]}` : `Player ${l[0]}`);
+  choose('Set up how many players?', 'The game is not started. Each player can take a few minutes the first time.', Array.from({ length: Math.min(8, g.maxPlayers) }, (_, i) => i + 1).map((n) => {
+    const l = list(n);
+    return { label: plural(n, 'player'), sub: l.length ? `${names(l)} will be set up` : 'All set up already', act: () => (l.length ? setUpNow(s, l, names(l)) : toast('They are all set up already', 'good')) };
+  }));
+}
+async function setUpNow(s, players, names) {
+  await api('/api/saves/setup', { id: s.game.id, players, noProtonfixes: s.noProtonfixes });
+  let now = players[0];
+  const o = {
+    render: () => `<div class="dialog" style="width:min(40rem,90vw)"><h2>Setting up player ${now}</h2><div class="body">${esc(s.game.game)} is not started. This can take a few minutes.${players.length > 1 ? `\n${players.indexOf(now) + 1} of ${players.length}` : ''}</div><div class="spinner"></div>
+      <div class="menu"><div class="row danger" data-f="0"><span class="name">Stop</span></div></div></div>`,
+    focusKey: () => '0', setFocus() {},
+    async onButton(pad, btn) { if (btn === 'a' || btn === 'b') await api('/api/saves/setup/stop', {}); },
+  };
+  pushOverlay(o);
+  try {
+    for (;;) {
+      await new Promise((r) => setTimeout(r, 700));
+      const j = await api('/api/saves/setup');
+      if (!j.done) { if (j.n && j.n !== now) { now = j.n; render(); } continue; }
+      if (j.failed) throw new Error(j.failed);
+      break;
+    }
+    toast(`${names} ${players.length > 1 ? 'are' : 'is'} ready`, 'good');
+  } catch (e) { toast(e.message, 'error'); } finally { closeOverlay(o); render(); }
+}
 function change(it, d) {
   const s = S.setup;
   const cyc = (list, cur) => list[(list.indexOf(cur) + d + list.length) % list.length];

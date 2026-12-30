@@ -6,7 +6,7 @@ Chimera puts the games you have in Steam, Lutris and your own folders in one ful
 
 * **Play** any of them the normal way, with your own saves
 * **Play together** in split screen, with the community's [Nucleus Co-op](https://github.com/SplitScreen-Me/splitscreenme-nucleus) scripts
-* **Play side by side**, everyone in their own copy with their own saves, in games without LAN play or a script
+* **Play side by side**, everyone in their own copy with their own saves, in games without LAN play or a script (a few Steam games need the real Steam and close right away, such as No Man's Sky)
 * **Pause everything** with View + Menu, for an on-screen keyboard and fast-forward through scenes that can't be skipped
 * **Choose the screens**: one for each player, or several players sharing a big one
 * **Manage saves**: copy, swap, keep and export them

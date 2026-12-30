@@ -100,6 +100,9 @@ start_instance() {
     ip link set "vh$i" master br0 up
     nsenter -t "$pid" -n sh -c "ip link set lo up && ip addr add $SUBNET.$((10 + i))/24 brd + dev eth0 \
       && ip link set eth0 up && ip route add default via $SUBNET.1"
+    # Let the game ping, which a new network does not allow at first. Need for Speed: Most Wanted pings the
+    # host before it joins a race, and crashes when it cannot. 0 is the user's own group in here.
+    nsenter -t "$pid" -n sh -c 'echo "0 0" > /proc/sys/net/ipv4/ping_group_range' 2>/dev/null || echo "player $i: pings are not allowed" >&2
   fi
   echo go >&"$w"; exec {w}>&-
 

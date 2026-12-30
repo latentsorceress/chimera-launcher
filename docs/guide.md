@@ -4,6 +4,7 @@
 * [Your library](#your-library)
 * [During a game](#during-a-game)
 * [Screens](#screens)
+* [Network](#network)
 * [Side by side](#side-by-side)
 * [Saves](#saves)
 * [Game fixes](#game-fixes)
@@ -25,7 +26,7 @@ After `sunshine-app`, restart Sunshine once so that it re-reads its app list. La
 | **Games**: everything, recently played first | A opens a game's page, Y searches, X changes the poster size, LB/RB switch to **Saves**, Menu (Start) opens the menu |
 | **Saves** tab: the [save manager](#saves) | A opens a game's saves |
 | **A game's page** | Play, split screen, saves, and hiding the game |
-| **Game lobby** | Everyone presses **A on their own controller** to join, in player order. One person can play with the keyboard and mouse instead: pick **Keyboard & mouse player** or click the empty join slot. B leaves (player 1's B goes back). The d-pad changes the handler's options, the screen split, private LAN or real network, and Proton game fixes. Start starts the game. Settings are remembered per game. |
+| **Game lobby** | Everyone presses **A on their own controller** to join, in player order. One person can play with the keyboard and mouse instead: pick **Keyboard & mouse player** or click the empty join slot. B leaves (player 1's B goes back). The d-pad changes the handler's options, the screen split, private LAN or real network, and Proton game fixes. Start starts the game. **Set up players** makes the players' Wine prefixes without starting it. **How to play** shows all of the script's own instructions, such as how to join each other. Settings are remembered per game. |
 | **Get scripts**: the hub's most-downloaded handlers | Y searches with an on-screen keyboard, A shows details and downloads |
 | **Find the game folder** (when a game isn't found automatically) | A opens a folder, X goes up, LB/RB jump between home, Steam libraries and drives, Y uses the current folder |
 | **Session** | Hold View + Menu together (the two small middle buttons) for the [pause menu](#during-a-game). All other controller input goes to the games. Afterwards, A continues |
@@ -35,7 +36,8 @@ Details:
 * The GUI reads the controllers directly from `/dev/input` (never grabbing them), so each "A to join" press identifies the exact device that player's sandbox gets.
 * Moonlight controllers are virtual devices created by Sunshine (`libvirtualhid`). Virtual pads are normally skipped because Steam Input's would duplicate real ones, but Sunshine's are kept, and so are Bluetooth LE controllers (such as Xbox Wireless), which BlueZ also creates as virtual `uhid` devices. Set `NL_VIRTUAL_PADS=all` to keep every virtual pad, or `none` to drop them all.
 * Paired Bluetooth gamepads are marked trusted automatically (when `gui` starts, every 15 s while it runs, and when `play` starts), so they reconnect by themselves when switched on.
-* The page is a local web server (`lib/gui.js`) shown in a Chromium `--kiosk` app window. `NL_BROWSER` picks another browser, and `NL_GUI_PORT` fixes the port. A session runs `chimera-launcher play` with `--pad` set for each joined player. On KDE, the GUI window is kept below the game windows while a session runs and brought back afterwards.
+* The page is a local web server (`lib/gui.js`) shown in a Chromium `--kiosk` app window. **Settings > Browser** picks Chromium or Firefox from the next start, `NL_BROWSER` any other browser, and `NL_GUI_PORT` fixes the port. A session runs `chimera-launcher play` with `--pad` set for each joined player. On KDE, the GUI window is kept below the game windows while a session runs and brought back afterwards.
+* Steam games start with Steam's Big Picture open but minimized (on KDE), so that the guide button opens Steam's controller menus over the game. After the game it closes again, and Steam's normal window goes back to how it was. **Steam Big Picture** in the menu opens it in full.
 * Mouse: hovering focuses, left click is A, right click (or a click outside a dialog) is B, and the button hints at the bottom can be clicked. The pointer hides again on controller input.
 * Keyboard: arrow keys, Enter (A), Esc (B), X, Y, Tab (Start). The on-screen keyboard also takes typing.
 
@@ -51,7 +53,7 @@ The library shows every game installed in Steam, everything installed in Lutris 
 
 * **Pause menu:** hold **View + Menu** (Create + Options on PlayStation, − and + on Nintendo) for half a second. Every player's game is frozen, and the menu fills the part of the screen of the player who opened it: resume, keyboard, fast-forward, or end the session. If the games are still starting, it ends the session. It works the same for games started the normal way.
 * **Keyboard:** choose it in the pause menu, or hold both sticks in. It fills that player's part of the screen, with their number and colour and its own text field, and only their game is frozen. **Done** puts the text in the game's field; the **Replace / Add** key says whether what is there is removed first.
-* **Fast-forward** is a switch in the pause menu: on, the game runs 2, 4 or 8 times as fast, sound included, for scenes that cannot be skipped. It stays on, also after pausing, until you switch it off there. A yellow frame shows while it is on. Games on a shared LAN may need **Everyone**. It needs `runtime/speed/build.sh` to have been run when used from the source folder (the AppImage has it).
+* **Fast-forward** is a switch in the pause menu: on, the game runs 2, 4 or 8 times as fast, sound included, for scenes that cannot be skipped. It stays on, also after pausing, until you switch it off there. A yellow frame shows while it is on. Games on a shared LAN may need **Everyone**, which the menu then remembers, so switching it off is for everyone too. It needs `runtime/speed/build.sh` to have been run when used from the source folder (the AppImage has it).
 * For a game that Steam or Lutris started, fast-forward is added to the running game the first time it is used, and nothing is changed before that. It is for Windows games only and not offered for games with EasyAntiCheat or BattlEye. **Do not use it in online games**: they can see it as cheating. It needs `kernel.yama.ptrace_scope` 0, the default on Fedora and SteamOS.
 * In a game started the normal way, the keyboard types through a virtual keyboard, which needs write access to `/dev/uinput` (Steam and Sunshine set that up).
 * Freezing one player for long can make the others lose the connection in LAN games.
@@ -67,6 +69,10 @@ The library shows every game installed in Steam, everything installed in Lutris 
 * Every monitor shows its number while the page is open.
 * If a chosen screen is not connected, the main one is used.
 * Moonlight shows only the screen that Sunshine is set to capture.
+
+## Network
+
+**Every split screen game starts on a private LAN**, where the players find each other like PCs at a LAN party, without the internet. **Network** in a game's lobby changes it to the real network, for games that need the internet. The choice is remembered for that game. Games you play alone use your normal network.
 
 ## Side by side
 
@@ -87,7 +93,7 @@ The **Saves** tab on the main screen (press RB), **Saves** on a game's page, `ch
 * **Keep** saves under a person's name, and give them to any player later. Their latest progress is put back in their set when someone else takes their place in the save manager.
 * **Export** saves. All exports go to one place, `~/Game Saves`, with a folder for each game and the player and date in the name. Change the place under **Settings → Folder for exported saves**, or pick another folder or a USB stick for one export.
 * **Add someone's saves** from your exports, a folder or a USB stick.
-* **Set up players before the first start**: a player who is **Not set up yet** gets their Wine prefix when you pick them, so saves can be copied in before the game was ever started. The first time can take a few minutes; B stops it.
+* **Set up players before the first start**: a player who is **Not set up yet** gets their Wine prefix when you pick them, so saves can be copied in before the game was ever started. **Set up players** in the game's lobby does this for several players at once. The first time can take a few minutes; B stops it.
 * **Delete all saves**: removes every save a player has, so they begin a new game. Settings stay, and a copy is kept under **Earlier copies**, where it can be deleted too.
 
 Every set of saves is marked **Steam** or **Not Steam**. Steam saves are only copied to players, never changed.
@@ -115,11 +121,18 @@ Everything special about one game is in one folder, `Name (Year)`, in [`fixes/`]
 
 ## Notes on some games
 
+Only games that need something special are listed here. All others use the same defaults, the private LAN included.
+
 ### Halo: The Master Chief Collection
 
-* Both copies start with **Settings > Network** on **LAN**. Halo itself always starts on Xbox Live and does not save this choice, so the value is changed in each player's temporary copy of the program (`fixes/Halo - The Master Chief Collection (2019)`), never in your install. The menu setting still works.
+* Both copies start with Halo's own **Settings > Network** on **LAN**. Halo itself always starts on Xbox Live and does not save this choice, so the value is changed in each player's temporary copy of the program (`fixes/Halo - The Master Chief Collection (2019)`), never in your install. The menu setting still works.
 * To play together, press **X** for the roster, choose the other player under **LAN Players**, then **Join Player**.
 * If a game update moves that code, the patch is skipped and the log says so. Choose LAN by hand in every window then.
+
+### Need for Speed: Most Wanted (2005)
+
+* **Player 1:** **LAN Play**, **Create Server**, enter a name, then **Quick Race**, a race type, and **Create Game** when no match is found.
+* **Player 2:** **LAN Play**, pick player 1's server, enter another name, then **Quick Race** and the same race type. The race starts by itself after a countdown.
 
 ### Skyrim Together Reborn
 

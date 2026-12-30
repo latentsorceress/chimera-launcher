@@ -6,10 +6,13 @@ const onOff = (v) => (v ? 'On' : 'Off');
 const rescan = () => loadGames();
 const THEMES = [['midnight', 'Midnight'], ['black', 'Black'], ['ember', 'Ember'], ['forest', 'Forest'], ['arcade', 'Arcade'], ['light', 'Light']];
 const nextTheme = (d = 1) => saveSetting({ theme: THEMES[(THEMES.findIndex((t) => t[0] === S.settings.theme) + d + THEMES.length) % THEMES.length][0] });
+const BROWSERS = { auto: 'Automatic', chromium: 'Chromium', firefox: 'Firefox' };
+const nextBrowser = (d = 1) => { const k = Object.keys(BROWSERS); return saveSetting({ browser: k[(k.indexOf(S.settings.browser) + d + k.length) % k.length] }); };
 function settingsItems() {
   const s = S.settings, flip = (k, scan) => async () => { await saveSetting({ [k]: !s[k] }); if (scan) rescan(); };
   const items = [{ title: 'Looks', label: 'Theme', value: (THEMES.find((t) => t[0] === s.theme) || [])[1], sub: 'Left and right show each one', act: () => nextTheme(), change: nextTheme },
-    { label: 'Poster size', value: (POSTERS.find((p) => p[0] === s.posters) || [])[1], sub: 'Also X on the main screen', act: () => nextPoster(), change: nextPoster }];
+    { label: 'Poster size', value: (POSTERS.find((p) => p[0] === s.posters) || [])[1], sub: 'Also X on the main screen', act: () => nextPoster(), change: nextPoster },
+    { label: 'Browser', value: BROWSERS[s.browser], sub: 'What shows Chimera. Used from the next start', act: () => nextBrowser(), change: nextBrowser }];
   const n = everyGame().filter((g) => g.hidden).length;
   if (!SAVES_ONLY) items.push({ title: 'Screens', label: 'Which screens to play on', open: true, value: 'Change…', sub: 'For playing alone, and for each player in split screen', act: () => openScreens() });
   items.push({ title: 'Games', label: 'What to show', open: true, value: n ? `${n} hidden` : 'Everything', sub: 'Choose which games are in the library', act: openShown });

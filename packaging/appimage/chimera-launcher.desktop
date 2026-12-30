@@ -1,7 +1,7 @@
 [Desktop Entry]
 Type=Application
 Name=Chimera
-Comment=Your games from the couch, with split screen through Nucleus Co-op scripts
+Comment=Your games from the couch, alone or in split screen
 Exec=chimera-launcher gui
 Icon=chimera-launcher
 Categories=Game;

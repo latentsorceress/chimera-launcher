@@ -118,6 +118,7 @@ addEventListener('DOMContentLoaded', async () => {
     document.body.dataset.theme = settings.theme;
     document.body.style.setProperty('--pc', info.kind === 'split' ? `var(--p${((N - 1) % 8) + 1})` : 'var(--accent)');
     const mine = (info.speeds || {})[N]; if (mine > 1) S.speed = mine;
+    S.everyone = !!info.everyone;
     S.info = info; S.note = info.note || ''; S.screen = info.mode; padType = info.type || 'xbox'; render();
   } catch { return window.close(); }
   const es = new EventSource('/api/events?panel=' + N);
