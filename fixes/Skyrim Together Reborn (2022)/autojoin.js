@@ -9,7 +9,7 @@
   const later = (ms) => { clearTimeout(timer); timer = setTimeout(join, ms); };
   function join() {
     if (!inGame || connected || left) return;
-    console.log(`nucleus-linux: joining ${to.host}:${to.port}`);
+    console.log(`chimera-launcher: joining ${to.host}:${to.port}`);
     connect(to.host, to.port, '');
     later(RETRY * 3);                       // in case the game never reports how it went
   }
@@ -18,7 +18,7 @@
   const hooks = {
     enterGame: () => { inGame = true; left = false; later(FIRST); },
     exitGame: () => { inGame = false; clearTimeout(timer); },
-    connect: () => { connected = true; clearTimeout(timer); console.log('nucleus-linux: joined'); },
+    connect: () => { connected = true; clearTimeout(timer); console.log('chimera-launcher: joined'); },
     disconnect: () => { connected = false; if (inGame && !left) later(RETRY); },
   };
   st.on = (name, ui) => on(name, (...args) => {

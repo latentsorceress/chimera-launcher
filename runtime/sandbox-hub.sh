@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# Runs inside a private user + network namespace (started by nucleus-linux with
+# Runs inside a private user + network namespace (started by chimera-launcher with
 # `unshare --user --map-root-user --net --mount`, or under pasta when the LAN needs the
 # internet), where it is root and owns the network. It creates a bridge and starts one
 # bubblewrap sandbox per instance, each in its own network namespace wired to the bridge,
 # then waits for them.
 #
-# Plan directory ($1), written by nucleus-linux:
+# Plan directory ($1), written by chimera-launcher:
 #   config          shell vars: N STAGGER GAMESCOPE HOSTNET SUBNET HOST_UID HOST_GID RUNTIME DRY
 #                   INTERNET (1: the LAN reaches the internet through pasta's interface, NATed)
 #                   DNS (with INTERNET: the address pasta forwards DNS queries from)
@@ -109,7 +109,7 @@ start_instance() {
   if ((steam)); then gs=$pid
   else until gs=$(pgrep -P "$pid" | head -1) && [[ -n $gs ]]; do sleep 0.1; ((++t < 100)) || break; done
   fi
-  # Written whole (via rename), so nucleus-linux never reads it half-written.
+  # Written whole (via rename), so chimera-launcher never reads it half-written.
   echo "${gs:-0}" > "$RUN/gs.$i.tmp" && mv "$RUN/gs.$i.tmp" "$RUN/gs.$i"
 }
 

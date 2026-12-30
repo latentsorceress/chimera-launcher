@@ -1,8 +1,8 @@
 [Desktop Entry]
 Type=Application
-Name=Nucleus Co-op (Linux)
+Name=Chimera
 Comment=Your games from the couch, with split screen through Nucleus Co-op scripts
-Exec=nucleus-linux gui
-Icon=nucleus-linux
+Exec=chimera-launcher gui
+Icon=chimera-launcher
 Categories=Game;
 Terminal=false

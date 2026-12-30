@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Chimera Saves
+Comment=Move, swap and keep the saves of split screen players
+Exec=chimera-launcher saves
+Icon=chimera-launcher
+Categories=Game;
+Terminal=false

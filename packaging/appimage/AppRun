@@ -1,8 +1,8 @@
 #!/bin/sh
-# Starts nucleus-linux with the bundled node. Without arguments (as from a file manager or
+# Starts chimera-launcher with the bundled node. Without arguments (as from a file manager or
 # the menu entry) it opens the GUI. PATH and LD_LIBRARY_PATH are left alone, so the host's
 # tools (umu, gamescope, bwrap, the browser) run exactly as they would outside the AppImage.
 here=${APPDIR:-$(dirname "$(readlink -f "$0")")}
 unset ARGV0 OWD   # set by the AppImage runtime; zsh misreads ARGV0
 [ $# -eq 0 ] && set -- gui
-exec "$here/usr/bin/node" "$here/usr/share/nucleus-linux/bin/nucleus-linux" "$@"
+exec "$here/usr/bin/node" "$here/usr/share/chimera-launcher/bin/chimera-launcher" "$@"

@@ -1,4 +1,6 @@
-# nucleus-linux
+<img src="gui/icon.png" width="128" alt="">
+
+# Chimera
 
 **A controller-first game library for Linux, with split screen through [Nucleus Co-op](https://github.com/SplitScreen-Me/splitscreenme-nucleus) scripts.**
 
@@ -9,7 +11,7 @@ It shows the games you have in Steam, Lutris and your own folders in one fullscr
 * **Play side by side**: everyone in their own copy of a game, with their own saves, for games without LAN play or a script
 * **Manage saves**: copy, swap and keep the saves of split screen players
 
-(The name is still from when this was only a frontend for Nucleus, and will change.)
+(It used to be called nucleus-linux. Data from then is still in `~/.local/share/nucleus-linux/` and `~/.config/nucleus-linux/`, and is not used any more.)
 
 > [!IMPORTANT]
 > **Playing together is the work of Nucleus Co-op and its community.** The idea, the script ("handler") format and the way games are split into instances come from [Nucleus Co-op](https://github.com/SplitScreen-Me/splitscreenme-nucleus). The per-game scripts are written by its community and published on [hub.splitscreen.me](https://hub.splitscreen.me); this project neither writes nor hosts any. What it adds is the Linux side of running them, with Proton and sandboxes.
@@ -69,25 +71,25 @@ It has a fullscreen GUI that works entirely with controllers, on the PC itself o
 There is nothing to build and there are no node packages to install. Clone the repository and put the command on your `PATH`:
 
 ```sh
-git clone git@gitlab.com:latentsorceress/nucleus-linux.git
-ln -s "$PWD/nucleus-linux/bin/nucleus-linux" ~/.local/bin/nucleus-linux
+git clone git@gitlab.com:latentsorceress/nucleus-linux.git chimera-launcher
+ln -s "$PWD/chimera-launcher/bin/chimera-launcher" ~/.local/bin/chimera-launcher
 ```
 
 ### AppImage
 
-`packaging/appimage/build.sh` builds `dist/nucleus-linux-x86_64.AppImage`, a single file that includes node, and `dist/nucleus-saves-x86_64.AppImage`, which is the same but opens the [save manager](#saves). The other [requirements](#requirements) (umu-launcher, GE-Proton, bubblewrap, gamescope, a browser and so on) still come from your system.
+`packaging/appimage/build.sh` builds `dist/chimera-launcher-x86_64.AppImage`, a single file that includes node, and `dist/chimera-saves-x86_64.AppImage`, which is the same but opens the [save manager](#saves). The other [requirements](#requirements) (umu-launcher, GE-Proton, bubblewrap, gamescope, a browser and so on) still come from your system.
 
 ```sh
 packaging/appimage/build.sh
-./dist/nucleus-linux-x86_64.AppImage              # opens the GUI
-./dist/nucleus-linux-x86_64.AppImage play ...     # any other command works as below
+./dist/chimera-launcher-x86_64.AppImage              # opens the GUI
+./dist/chimera-launcher-x86_64.AppImage play ...     # any other command works as below
 ```
 
 If you use `sunshine-app`, put the AppImage where it will stay first, and run it again if you move the file.
 
 ## Quick start
 
-1. Run `nucleus-linux gui`. Your Steam and Lutris games are already there.
+1. Run `chimera-launcher gui`. Your Steam and Lutris games are already there.
 2. Open a game and choose **Play**, or one of the choices under **Split screen**. **Get a Nucleus script** downloads one if there is one for the game.
 3. For split screen, press **A** on each controller to join, then start it.
 4. During a game, hold **View + Menu** for a moment on any controller: it pauses, and the [pause menu](#during-a-game) can end it.
@@ -97,12 +99,12 @@ With one player, a game always starts the normal way, with your own saves. **Men
 ## GUI (controller first; mouse and keyboard work too)
 
 ```sh
-nucleus-linux gui            # fullscreen, driven entirely by gamepads
-nucleus-linux gui --windowed # in a normal resizable window (or set NL_WINDOWED=1)
-nucleus-linux sunshine-app   # add "Nucleus Co-op" to Sunshine's app list (backs up apps.json first)
+chimera-launcher gui            # fullscreen, driven entirely by gamepads
+chimera-launcher gui --windowed # in a normal resizable window (or set NL_WINDOWED=1)
+chimera-launcher sunshine-app   # add "Chimera" to Sunshine's app list (backs up apps.json first)
 ```
 
-After `sunshine-app`, restart Sunshine once so that it re-reads its app list. Launching "Nucleus Co-op" from Moonlight then opens the GUI. Quitting the app in Moonlight ends any running session and closes the GUI.
+After `sunshine-app`, restart Sunshine once so that it re-reads its app list. Launching "Chimera" from Moonlight then opens the GUI. Quitting the app in Moonlight ends any running session and closes the GUI.
 
 | Screen | Controls |
 |---|---|
@@ -119,7 +121,7 @@ Details:
 * The GUI reads the controllers directly from `/dev/input` (never grabbing them), so each "A to join" press identifies the exact device that player's sandbox gets.
 * Moonlight controllers are virtual devices created by Sunshine (`libvirtualhid`). Virtual pads are normally skipped because Steam Input's would duplicate real ones, but Sunshine's are kept, and so are Bluetooth LE controllers (such as Xbox Wireless), which BlueZ also creates as virtual `uhid` devices. Set `NL_VIRTUAL_PADS=all` to keep every virtual pad, or `none` to drop them all.
 * Paired Bluetooth gamepads are marked trusted automatically (when `gui` starts, every 15 s while it runs, and when `play` starts), so they reconnect by themselves when switched on.
-* The page is a local web server (`lib/gui.js`) shown in a Chromium `--kiosk` app window. `NL_BROWSER` picks another browser, and `NL_GUI_PORT` fixes the port. A session runs `nucleus-linux play` with `--pad` set for each joined player. On KDE, the GUI window is kept below the game windows while a session runs and brought back afterwards.
+* The page is a local web server (`lib/gui.js`) shown in a Chromium `--kiosk` app window. `NL_BROWSER` picks another browser, and `NL_GUI_PORT` fixes the port. A session runs `chimera-launcher play` with `--pad` set for each joined player. On KDE, the GUI window is kept below the game windows while a session runs and brought back afterwards.
 * Mouse: hovering focuses, left click is A, right click (or a click outside a dialog) is B, and the button hints at the bottom can be clicked. The pointer hides again on controller input.
 * Keyboard: arrow keys, Enter (A), Esc (B), X, Y, Tab (Start). The on-screen keyboard also takes typing.
 
@@ -148,14 +150,14 @@ The library shows every game installed in Steam, everything installed in Lutris 
 For games without LAN play or a handler: everyone plays their own copy of the game side by side, with their own saves. Players don't see each other in the game. Choose **Set up side by side** on the game's page.
 
 * The game's program is picked automatically. If the wrong one opens, such as a launcher, change **Game program** before starting.
-* Every solo game has its own Wine prefix per player. Files a game writes in its own folder are kept per player too, in `~/.local/share/nucleus-linux/content/`; your installed game is never changed.
+* Every solo game has its own Wine prefix per player. Files a game writes in its own folder are kept per player too, in `~/.local/share/chimera-launcher/content/`; your installed game is never changed.
 * The save manager looks for the saves in the players' folders and in your own copy's Wine prefix (Steam or Lutris). If it finds none, play and save once. If it picked the wrong folder, change **Save folder** there.
 * Each copy needs its own share of memory and graphics power.
 * Games with anti-cheat, online-only games and games with extra copy protection may not start this way. Native Linux versions are not supported; install the Windows version (in Steam: force Proton).
 
 ## Saves
 
-The **Saves** tab on the main screen (press RB), **Saves** on a game's page, `nucleus-linux saves`, or the portable `nucleus-saves-x86_64.AppImage` opens the save manager. It works with controllers only, and uses the same players and games as the GUI. For each game you can:
+The **Saves** tab on the main screen (press RB), **Saves** on a game's page, `chimera-launcher saves`, or the portable `chimera-saves-x86_64.AppImage` opens the save manager. It works with controllers only, and uses the same players and games as the GUI. For each game you can:
 
 * **Play with other saves**: give a player your Steam saves, another player's or a person's. In Skyrim you can pick one character.
 * **Swap** two players' saves, for when people change places.
@@ -170,7 +172,7 @@ Every set of saves is marked **Steam** or **Not Steam**. Steam saves are only co
 Details:
 
 * Starting a game gives a new player your own settings, but no saves: those are only copied here.
-* Whatever is about to be replaced is first kept under **Earlier copies**, where it can be put back. These copies stay until you delete them. They and people's saves are in `~/.local/share/nucleus-linux/saves/`.
+* Whatever is about to be replaced is first kept under **Earlier copies**, where it can be put back. These copies stay until you delete them. They and people's saves are in `~/.local/share/chimera-launcher/saves/`.
 * Nothing is changed while a game that uses those saves is running.
 * Folders named after a Steam ID (Borderlands 2, Halo) are renamed for the player who gets them. A game that also checks the ID inside the file may still refuse it.
 * Saves come from the folder the handler names, else from a game fix in [`fixes/`](fixes/README.md) or the Ludusavi manifest.
@@ -182,11 +184,11 @@ Details:
 ## Command line
 
 ```sh
-nucleus-linux search borderlands          # find handlers on the hub
-nucleus-linux install YztSFvxEtWgjuGwTT   # by hub id (or: install "borderlands 2")
-nucleus-linux options "Borderlands 2"     # the handler's options
-nucleus-linux pads                        # gamepads, in player order
-nucleus-linux play "Borderlands 2" -n 2   # go
+chimera-launcher search borderlands          # find handlers on the hub
+chimera-launcher install YztSFvxEtWgjuGwTT   # by hub id (or: install "borderlands 2")
+chimera-launcher options "Borderlands 2"     # the handler's options
+chimera-launcher pads                        # gamepads, in player order
+chimera-launcher play "Borderlands 2" -n 2   # go
 ```
 
 Useful `play` flags:
@@ -212,7 +214,7 @@ To end a session, close the windows or press Ctrl+C.
 
 ## Game fixes
 
-Everything special about one game is in one folder, `Name (Year)`, in [`fixes/`](fixes/README.md): what the app does by itself, saves to add and scripts to run. Your own go in `~/.config/nucleus-linux/fixes/`, in folders of the same form.
+Everything special about one game is in one folder, `Name (Year)`, in [`fixes/`](fixes/README.md): what the app does by itself, saves to add and scripts to run. Your own go in `~/.config/chimera-launcher/fixes/`, in folders of the same form.
 
 **A game's page > Fixes** shows them:
 
@@ -239,7 +241,7 @@ Everything special about one game is in one folder, `Name (Year)`, in [`fixes/`]
 
 ## Troubleshooting
 
-* **Logs:** the GUI writes one log per session to `~/.local/share/nucleus-linux/logs/` and keeps the last 20. The last line says what ended the session: a controller, the menu, or the games by themselves. Controller disconnects are listed too.
+* **Logs:** the GUI writes one log per session to `~/.local/share/chimera-launcher/logs/` and keeps the last 20. The last line says what ended the session: a controller, the menu, or the games by themselves. Controller disconnects are listed too.
 * **The pause menu does not open:** hold View and Menu on the *same* controller for half a second. The log lists each press, and says when they were let go too early.
 * **Lag or stuck input with Bluetooth controllers:** try USB cables first. A weak Bluetooth link looks just like a slow game.
 * **A game hangs while it starts for the first time:** try `--no-protonfixes`.
@@ -249,10 +251,10 @@ Everything special about one game is in one folder, `Name (Year)`, in [`fixes/`]
 
 Each part follows what Nucleus does on Windows:
 
-| Nucleus on Windows | nucleus-linux |
+| Nucleus on Windows | Chimera |
 |---|---|
 | Jint runs `handler.js` | node `vm` with a `Game` / `Context` / `Nucleus.*` / `System.IO` API (`lib/handler-api.js`). Windows paths are mapped to `Z:\…` and resolved case-insensitively. |
-| Symlinked game copy per player (`Instance0..N`) | The same symlink farm, with the same exclusion and copy rules, in `~/.local/share/nucleus-linux/content/` (`lib/instance.js`). Anything a handler edits is turned into a private copy first, so the original install is never written to. |
+| Symlinked game copy per player (`Instance0..N`) | The same symlink farm, with the same exclusion and copy rules, in `~/.local/share/chimera-launcher/content/` (`lib/instance.js`). Anything a handler edits is turned into a private copy first, so the original install is never written to. |
 | Goldberg emulator per player | The same Goldberg build, pinned from the Nucleus repo. Nucleus' default SteamIDs and nicknames are kept (`lib/goldberg.js`). |
 | Per-player Windows user profile | One Wine prefix per player (`prefixes/pN`), prepared once per game. A few games get their own ([`fixes/`](fixes/README.md)). |
 | Registry edits and extra programs from handlers | Collected into a `.reg` file and pre-launch commands that run inside the player's prefix. |
@@ -288,7 +290,7 @@ Other gaps:
 All credit for split-screen on PC the Nucleus way goes to the people behind it:
 
 * The [Nucleus Co-op](https://github.com/SplitScreen-Me/splitscreenme-nucleus) developers and contributors, and [splitscreen.me](https://www.splitscreen.me). Nucleus Co-op is licensed under the GPL-3.0.
-* Every handler author on [hub.splitscreen.me](https://hub.splitscreen.me). The GUI and `nucleus-linux search` show who made each handler.
+* Every handler author on [hub.splitscreen.me](https://hub.splitscreen.me). The GUI and `chimera-launcher search` show who made each handler.
 * The authors of the Goldberg Steam emulator, Proton, GE-Proton, umu-launcher, gamescope, bubblewrap and Wine.
 * [PCGamingWiki](https://www.pcgamingwiki.com) and the [Ludusavi manifest](https://github.com/mtkennerly/ludusavi-manifest) (MIT), for where games keep their saves.
 * The app icon combines the Nucleus Co-op logo with Tux, the Linux penguin, by Larry Ewing (lewing@isc.tamu.edu) and [The GIMP](https://www.gimp.org).

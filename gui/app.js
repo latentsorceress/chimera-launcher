@@ -1,4 +1,4 @@
-// Nucleus Co-op for Linux: controller-first front end.
+// Chimera: controller-first front end.
 // Input arrives from the server (evdev) as {pad, btn, down}. The mouse and keyboard work too:
 // hover focuses, left click is A, right click (or a click outside a dialog) is B.
 'use strict';
@@ -15,10 +15,10 @@ const igdb = (id, size = 't_cover_big') => (id ? `https://images.igdb.com/igdb/i
 const PCOL = ['--p1', '--p2', '--p3', '--p4', '--p5', '--p6', '--p7', '--p8'];
 const pcol = (i) => `var(${PCOL[i % PCOL.length]})`;
 
-// The save manager on its own (nucleus-linux saves): the same page, starting from the games' saves.
+// The save manager on its own (chimera-launcher saves): the same page, starting from the games' saves.
 const SAVES_ONLY = new URLSearchParams(location.search).has('saves');
-const APP = SAVES_ONLY ? 'Nucleus Saves' : 'Nucleus Co-op';
-document.title = APP;
+const APP = SAVES_ONLY ? 'Chimera Saves' : 'Chimera';
+document.title = SAVES_ONLY ? APP : 'Chimera Launcher';
 
 const SCREENS = {};
 const S = { pads: [], all: [], steam: false, games: [], gamesLoaded: false, screen: 'library', lib: 0, setup: null, hub: null, session: null, saves: null, tab: SAVES_ONLY ? 'saves' : 'games', settings: { posters: 'medium' }, entries: [], filter: '', game: null };
@@ -30,7 +30,7 @@ const PAD_SVG = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 7h10a5
 const shortName = (n) => String(n || 'Controller').replace(/^libvirtualhid\s*/i, '').replace(/\(virtual\)\s*/i, '').replace(/Microsoft\s+/i, '').trim() || 'Controller';
 
 function header(sub) {
-  return `<header><h1>${APP}${sub ? `<small>${esc(sub)}</small>` : ''}</h1><span class="spacer"></span>
+  return `<header><h1><img src="icon.svg" alt="">${APP}${sub ? `<small>${esc(sub)}</small>` : ''}</h1><span class="spacer"></span>
     <span class="pads${S.pads.length ? '' : ' none'}" title="${S.pads.length ? esc(S.pads.map((p) => shortName(p.name)).join(', ')) : 'No controllers'}">${PAD_SVG}${S.pads.length}</span></header>`;
 }
 const footer = (...hints) => `<footer>${hints.filter(Boolean).join('')}<span class="spacer"></span></footer>`;
@@ -235,7 +235,7 @@ const session = {
   render() {
     const s = S.session;
     const [cls, text] = sessionPhase(s);
-    const lines = s.lines.slice(-18).map((l) => `<div class="${l.startsWith(':: ') ? 'main' : l.startsWith('nucleus-linux: ') ? 'err' : ''}">${esc(l)}</div>`).join('');
+    const lines = s.lines.slice(-18).map((l) => `<div class="${l.startsWith(':: ') ? 'main' : l.startsWith('chimera-launcher: ') ? 'err' : ''}">${esc(l)}</div>`).join('');
     const ended = s.state === 'ended';
     const bottom = ended
       ? `<div>${s.exit && s.exit.error ? `<div class="errbox">${esc(s.exit.error)}</div>` : ''}<div class="menu" style="margin-top:1rem"><div class="row primary" data-f="0"><span class="name">Back to ${s.kind === 'steam' ? 'your games' : esc(s.game)}</span></div></div></div>`

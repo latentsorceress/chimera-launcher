@@ -239,3 +239,4 @@ body.panel { background: radial-gradient(ellipse at 50% 0%, color-mix(in srgb, v
 .map .screen .label { position: absolute; left: 0; right: 0; bottom: 0; padding: 0.15rem 0.5rem; font-size: 0.75rem; color: var(--text); background: var(--shade); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .map .part { position: absolute; display: grid; place-items: center; border: 1px solid var(--bg); background: var(--pc); color: #0b0d12; font-weight: 800; font-size: 1.4rem; }
 .map .screen .number { position: absolute; left: 0.4rem; top: 0.4rem; min-width: 1.6rem; padding: 0 0.3rem; border-radius: 0.35rem; background: #ffb020; color: #141414; font-weight: 800; text-align: center; line-height: 1.6rem; }
+header h1 img { width: 2.1rem; height: 2.1rem; margin-right: 0.7rem; vertical-align: -0.5rem; }

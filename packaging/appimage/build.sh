@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Builds dist/nucleus-linux-x86_64.AppImage and dist/nucleus-saves-x86_64.AppImage from the working
+# Builds dist/chimera-launcher-x86_64.AppImage and dist/chimera-saves-x86_64.AppImage from the working
 # tree. They hold the same program; the second one opens the save manager.
 # Needs gcc, curl, tar with xz, sha256sum and mksquashfs (squashfs-tools).
-# Downloads are pinned by checksum and kept in ~/.cache/nucleus-linux-build.
+# Downloads are pinned by checksum and kept in ~/.cache/chimera-launcher-build.
 set -euo pipefail
 
 NODE_VERSION=22.24.0
@@ -12,7 +12,7 @@ RUNTIME_SHA256=2fca8b443c92510f1483a883f60061ad09b46b978b2631c807cd873a47ec260d
 
 here=$(dirname "$(readlink -f "$0")")
 root=$(readlink -f "$here/../..")
-cache=${XDG_CACHE_HOME:-$HOME/.cache}/nucleus-linux-build
+cache=${XDG_CACHE_HOME:-$HOME/.cache}/chimera-launcher-build
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 mkdir -p "$cache" "$root/dist"
@@ -26,7 +26,7 @@ fetch "https://nodejs.org/dist/v$NODE_VERSION/$node.tar.xz" "$cache/$node.tar.xz
 fetch "https://github.com/AppImage/type2-runtime/releases/download/$RUNTIME_VERSION/runtime-x86_64" "$cache/runtime-$RUNTIME_VERSION" "$RUNTIME_SHA256"
 
 app=$work/AppDir
-share=$app/usr/share/nucleus-linux
+share=$app/usr/share/chimera-launcher
 mkdir -p "$app/usr/bin" "$share" "$app/usr/share/doc/node"
 tar -xJf "$cache/$node.tar.xz" -C "$work" "$node/bin/node" "$node/LICENSE"
 install -m755 "$work/$node/bin/node" "$app/usr/bin/node"
@@ -34,12 +34,12 @@ install -m644 "$work/$node/LICENSE" "$app/usr/share/doc/node/LICENSE"
 "$root/runtime/speed/build.sh"
 cp -r "$root"/{bin,lib,gui,runtime,fixes,README.md} "$share/"
 install -m755 "$here/AppRun" "$app/AppRun"
-install -m644 "$here/nucleus-linux.png" "$app/nucleus-linux.png"
-ln -s nucleus-linux.png "$app/.DirIcon"
+install -m644 "$root/gui/icon.png" "$app/chimera-launcher.png"
+ln -s chimera-launcher.png "$app/.DirIcon"
 # AppImageLauncher takes the menu icon from here, not from the copy above.
-install -Dm644 "$here/nucleus-linux.png" "$app/usr/share/icons/hicolor/512x512/apps/nucleus-linux.png"
+install -Dm644 "$root/gui/icon.png" "$app/usr/share/icons/hicolor/512x512/apps/chimera-launcher.png"
 version=$(git -C "$root" describe --tags --always --dirty 2>/dev/null || echo unknown)
-{ cat "$here/nucleus-linux.desktop"; echo "X-AppImage-Version=$version"; } > "$app/nucleus-linux.desktop"
+{ cat "$here/chimera-launcher.desktop"; echo "X-AppImage-Version=$version"; } > "$app/chimera-launcher.desktop"
 
 pack() {  # NAME
   local out=$root/dist/$1-x86_64.AppImage
@@ -49,11 +49,11 @@ pack() {  # NAME
   mv "$out.part" "$out"   # by rename, so a running copy is not corrupted
   echo "built $out ($(du -h "$out" | cut -f1), version $version)"
 }
-pack nucleus-linux
+pack chimera-launcher
 
 # The save manager: other name, and `saves` instead of `gui` when started without arguments.
-rm "$app/nucleus-linux.desktop"
-{ cat "$here/nucleus-saves.desktop"; echo "X-AppImage-Version=$version"; } > "$app/nucleus-saves.desktop"
+rm "$app/chimera-launcher.desktop"
+{ cat "$here/chimera-saves.desktop"; echo "X-AppImage-Version=$version"; } > "$app/chimera-saves.desktop"
 sed -i 's/set -- gui$/set -- saves/' "$app/AppRun"
 grep -q 'set -- saves$' "$app/AppRun"
-pack nucleus-saves
+pack chimera-saves

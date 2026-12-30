@@ -188,7 +188,7 @@ function savesItems() {
   if (!d.supported) return d.canSet ? [{ title: 'Save folder', label: 'Choose the save folder…', sub: 'Point to the folder with your saves of this game', act: pickLocation }] : [];
   const own = d.places.find((p) => p.key === 'own'), ps = [...players(), ...unset()].sort((a, b) => Number(a.key.slice(1)) - Number(b.key.slice(1)));
   return [
-    ...ps.map((p, i) => ({ title: i ? '' : 'Players in Nucleus', label: p.label, of: p.unset ? null : p, tag: p.person, sub: p.unset ? 'Not set up yet · select to set up, with or without saves' : summary(p), act: () => placeMenu(p) })),
+    ...ps.map((p, i) => ({ title: i ? '' : 'Players in split screen', label: p.label, of: p.unset ? null : p, tag: p.person, sub: p.unset ? 'Not set up yet · select to set up, with or without saves' : summary(p), act: () => placeMenu(p) })),
     own ? { title: 'Your own game', label: titleOf(own), of: own, sub: own.count ? `${summary(own)} · never changed from here` : 'None found for this game', act: () => placeMenu(own) }
       : { title: 'Your own game', label: `${d.own} saves`, of: { key: 'own', label: d.own }, sub: 'None found for this game', act: () => toast(`No ${d.own === 'Steam' ? 'Steam saves' : 'saves of your own'} were found for this game`) },
     ...d.people.map((p, i) => ({ title: i ? '' : 'People', label: p.label, of: p, tag: p.seat && `Player ${p.seat.slice(1)}`, sub: summary(p), act: () => personMenu(p) })),

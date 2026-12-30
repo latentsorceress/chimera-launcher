@@ -1,8 +1,0 @@
-[Desktop Entry]
-Type=Application
-Name=Nucleus Saves
-Comment=Move, swap and keep the saves of Nucleus Co-op players
-Exec=nucleus-linux saves
-Icon=nucleus-linux
-Categories=Game;
-Terminal=false

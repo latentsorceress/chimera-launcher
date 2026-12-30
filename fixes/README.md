@@ -10,7 +10,7 @@ Example Game (2016)/
   saves/<name>/      saves for the game's Fixes page: the files as they are in the game's save folder
 ```
 
-Your own go in `~/.config/nucleus-linux/fixes/`, in the same form; the app makes the folder when you add something on a game's Fixes page. Folders of the same name count as one, and an `index.js` of yours replaces the one here. Scripts and `index.js` are programs that run with your rights, so only add ones you trust.
+Your own go in `~/.config/chimera-launcher/fixes/`, in the same form; the app makes the folder when you add something on a game's Fixes page. Folders of the same name count as one, and an `index.js` of yours replaces the one here. Scripts and `index.js` are programs that run with your rights, so only add ones you trust.
 
 `game.json`: a program name or a Steam ID is enough to recognise the game.
 
