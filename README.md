@@ -71,7 +71,7 @@ It has a fullscreen GUI that works entirely with controllers, on the PC itself o
 There is nothing to build and there are no node packages to install. Clone the repository and put the command on your `PATH`:
 
 ```sh
-git clone git@gitlab.com:latentsorceress/nucleus-linux.git chimera-launcher
+git clone git@github.com:latentsorceress/chimera-launcher.git
 ln -s "$PWD/chimera-launcher/bin/chimera-launcher" ~/.local/bin/chimera-launcher
 ```
 
