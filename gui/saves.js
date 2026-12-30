@@ -1,0 +1,164 @@
+// Save manager screen (lib/saves.js does the work). Loaded after app.js, whose helpers it uses.
+'use strict';
+
+const when = (t) => (t ? new Date(t).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) : '');
+const whenExact = (t) => new Date(t).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+function summary(p) {
+  if (!p.count) return 'No saves yet';
+  const who = p.characters.map((c) => c.name).join(', ');
+  return [who, plural(p.count, p.characters.length ? 'save' : 'file'), 'newest ' + when(p.newest)].filter(Boolean).join(' · ');
+}
+const nameOf = (p) => (p.person ? `${p.label} (${p.person})` : p.label);
+
+async function openSaves(game) {
+  S.saves = { game, data: null, focus: 0, back: S.screen, busy: false };
+  S.screen = 'saves';
+  const v = S.saves;
+  render();
+  try { v.data = (await api('/api/saves?id=' + game.id)).saves; }
+  catch (e) { toast(e.message, 'error'); if (S.saves === v) closeSaves(); }
+  render();
+}
+function closeSaves() { S.screen = S.saves.back; S.saves = null; }
+
+// Make one change on the server and show the new state.
+async function savesDo(what, body, done) {
+  const v = S.saves;
+  if (v.busy) return;
+  v.busy = true; render();
+  try {
+    const j = await api('/api/saves/' + what, { id: v.game.id, ...body });
+    v.data = j.saves;
+    toast(typeof done === 'function' ? done(j.result) : done, 'good');
+  } finally { v.busy = false; render(); }
+}
+
+// A dialog with a list to choose from. items: [{ label, sub, danger, act }]
+function choose(title, text, items) {
+  const o = {
+    focus: 0,
+    render: () => `<div class="dialog list" style="width:min(44rem,92vw)"><h2>${esc(title)}</h2>${text ? `<div class="body">${esc(text)}</div>` : ''}
+      <div class="menu">${items.map((it, i) => `<div class="row${it.danger ? ' danger' : ''}" data-f="${i}"><span class="name">${esc(it.label)}${it.sub ? `<small>${esc(it.sub)}</small>` : ''}</span></div>`).join('')}</div>
+      <div style="display:flex;gap:1.4rem;color:var(--dim);font-size:0.85rem">${hint('a', 'Select')}${hint('b', 'Back')}</div></div>`,
+    focusKey: () => String(o.focus),
+    setFocus(k) { o.focus = Number(k); },
+    async onButton(pad, btn) {
+      if (btn === 'up' || btn === 'down') o.focus = listMove(items.length, o.focus, btn);
+      else if (btn === 'b') closeOverlay(o);
+      else if (btn === 'a') { closeOverlay(o); try { await items[o.focus].act(); } catch (e) { toast(e.message, 'error'); } render(); }
+    },
+  };
+  pushOverlay(o);
+}
+// Asks before saves are replaced. The safe answer has the focus.
+const sure = (title, text, label, act) => confirmBox(title, text, [{ label, act }, { label: 'Cancel', act: () => {} }]);
+const askName = (title, start, act) => openKeyboard(title, start, (t) => {
+  const name = t.trim().replace(/(^|\s)\p{Ll}/gu, (c) => c.toUpperCase());   // the on-screen keyboard has no capitals
+  if (!name) return toast('Type a name first', 'error');
+  Promise.resolve(act(name)).catch((e) => toast(e.message, 'error'));
+});
+
+const players = () => S.saves.data.places.filter((p) => p.key !== 'own');
+const UNDO = 'The current saves are kept under Earlier copies, so this can be undone.';
+
+// Copy saves to a player or to the user's own game: whose, then (Skyrim) which character.
+function giveMenu(from) {
+  const targets = S.saves.data.places.filter((t) => t.key !== from.key && !(t.key === 'own' && t.readOnly));
+  choose(`Copy ${from.label}'s saves to…`.replace("Your own game's", 'your own'), '', targets.map((t) => ({ label: nameOf(t), sub: summary(t), act: () => pickCharacter(from, t) })));
+}
+function pickCharacter(from, to) {
+  if (from.characters.length < 2) return confirmGive(from, to);
+  choose('Which character?', `“Continue” loads the newest save, so pick one character if ${to.key === 'own' ? 'you only want that one' : `${to.label} should play as them`}.`, [
+    ...from.characters.map((c) => ({ label: c.name, sub: `${plural(c.count, 'save')} · newest ${when(c.newest)}`, act: () => confirmGive(from, to, c) })),
+    { label: 'All of them', sub: plural(from.count, 'save'), act: () => confirmGive(from, to) }]);
+}
+function confirmGive(from, to, c) {
+  const what = c ? `${c.name}'s saves` : 'the saves';
+  const act = () => savesDo('give', { from: from.key, to: to.key, character: c && c.id }, `${to.label === 'Your own game' ? 'Your own game' : to.label} now has ${what} from ${from.label === 'Your own game' ? 'your own game' : from.label}`);
+  if (to.key === 'own') return sure('Add to your own game?', `This adds ${what} from ${from.label} to the game you play without Nucleus. Your other saves stay. A save with the same name is replaced; it is kept under Earlier copies.`, 'Add them', act);
+  if (!to.count) return act();
+  sure(`Replace ${nameOf(to)}'s saves?`, `${to.label} has: ${summary(to)}.\n${to.person ? `${to.person}'s latest progress is saved to their own set first. ` : ''}${UNDO}`, 'Replace them', act);
+}
+function swapMenu(p) {
+  const others = players().filter((x) => x.key !== p.key);
+  const go = (o) => sure(`Swap ${p.label} and ${o.label}?`, `${nameOf(p)}: ${summary(p)}\n${nameOf(o)}: ${summary(o)}\n\nEach gets the other's saves. Do this when people change places.`, 'Swap', () => savesDo('swap', { a: p.key, b: o.key }, `${p.label} and ${o.label} have swapped saves`));
+  if (others.length === 1) return go(others[0]);
+  choose(`Swap ${p.label} with…`, '', others.map((o) => ({ label: nameOf(o), sub: summary(o), act: () => go(o) })));
+}
+function keepAs(p) {
+  const known = S.saves.data.people;
+  const add = () => askName('Whose saves are these?', '', (name) => {
+    const old = known.find((k) => k.label.toLowerCase() === name.toLowerCase());
+    return old ? update(old) : savesDo('keep', { key: p.key, name }, (n) => `Kept as ${n}'s saves`);
+  });
+  const update = (k) => sure(`Update ${k.label}'s saves?`, `${k.label} has: ${summary(k)}.\nThey are replaced by ${p.label}'s: ${summary(p)}.\n${UNDO}`, 'Update them', () => savesDo('keep', { key: p.key, name: k.label }, (n) => `Kept as ${n}'s saves`));
+  if (!known.length) return add();
+  choose('Whose saves are these?', '', [...known.map((k) => ({ label: k.label, sub: summary(k), act: () => update(k) })), { label: 'Someone new…', act: add }]);
+}
+const exportTo = (p) => pickFolder({ title: 'Copy to which folder?', use: (path) => savesDo('export', { key: p.key, path }, (out) => `Copied to ${out}`) });
+const addPerson = () => pickFolder({ title: "Find the folder with their saves", use: async (path) => {
+  const { game } = S.saves;
+  askName('Whose saves are these?', '', (name) => savesDo('import', { path, name }, (n) => `Added ${n}'s saves for ${game.game}. Pick ${n} to give them to a player.`));
+} });
+
+function placeMenu(p) {
+  const n = players().length, items = [];
+  if (p.count) items.push({ label: 'Copy these saves to…', sub: p.key === 'own' ? 'Continue your existing save as one of the players' : 'Another player, or your own game', act: () => giveMenu(p) });
+  if (p.key !== 'own') {
+    const sources = [...S.saves.data.people, ...S.saves.data.places.filter((x) => x.key !== p.key)].filter((x) => x.count);
+    if (sources.length) items.unshift({ label: 'Play with other saves…', sub: "Someone's kept saves, your own game's or another player's", act: () => choose(`Which saves should ${p.label} use?`, '', sources.map((x) => ({ label: nameOf(x), sub: summary(x), act: () => pickCharacter(x, p) }))) });
+    if (n > 1) items.push({ label: 'Swap with another player', sub: 'When people change places', act: () => swapMenu(p) });
+    if (p.count) items.push({ label: 'Start fresh', sub: 'No saves, so this player begins a new game', danger: true, act: () => sure(`Start ${p.label} fresh?`, `${p.label} has: ${summary(p)}.\n${UNDO}`, 'Start fresh', () => savesDo('fresh', { key: p.key }, `${p.label} starts from the beginning`)) });
+  }
+  if (p.count) items.push({ label: "Keep as someone's saves…", sub: 'Under their name, to use at any player later', act: () => keepAs(p) },
+    { label: 'Copy to a folder or USB stick…', act: () => exportTo(p) });
+  if (!items.length) return toast('There are no saves here yet');
+  choose(nameOf(p), summary(p), items);
+}
+function personMenu(p) {
+  choose(p.label, `${summary(p)}${p.seat ? `\nNow at Player ${p.seat.slice(1)}. Newer progress there is saved here when someone else takes that place.` : ''}`, [
+    ...players().map((t) => ({ label: `Play as ${t.label}`, sub: `${t.label} now has: ${t.person ? t.person + ' · ' : ''}${summary(t)}`, act: () => pickCharacter(p, t) })),
+    { label: 'Copy to a folder or USB stick…', act: () => exportTo(p) },
+    { label: `Remove ${p.label}`, danger: true, act: () => sure(`Remove ${p.label}'s saves?`, `The saves a player is using now are not touched. ${p.label}'s set is moved to Earlier copies.`, 'Remove', () => savesDo('forget', { key: p.key }, `${p.label} was removed`)) }]);
+}
+function backupsMenu() {
+  choose('Earlier copies', 'Made automatically before anything is replaced.', S.saves.data.backups.map((b) => ({
+    label: `${b.of}${b.person && b.person !== b.of ? ` (${b.person})` : ''} · ${whenExact(b.at)}`, sub: `${b.why[0].toUpperCase()}${b.why.slice(1)} · ${summary(b)}`,
+    act: () => choose(`${b.of}, ${whenExact(b.at)}`, summary(b), [
+      { label: `Put back to ${b.of === 'Your own game' ? 'your own game' : b.of}`, act: () => sure('Put this copy back?', `It replaces the saves there now${b.of === 'Your own game' ? ' that have the same names' : ''}. ${UNDO}`, 'Put it back', () => savesDo('restore', { key: b.key }, 'The earlier copy is back')) },
+      { label: 'Delete this copy', danger: true, act: () => sure('Delete this copy?', 'This cannot be undone.', 'Delete', () => savesDo('forget', { key: b.key }, 'The copy was deleted')) }]),
+  })));
+}
+
+function savesItems() {
+  const d = S.saves.data;
+  if (!d || !d.supported) return [];
+  const own = d.places.find((p) => p.key === 'own'), ps = players();
+  return [
+    ...ps.map((p, i) => ({ title: i ? '' : 'Players', label: p.label, tag: p.person, sub: summary(p), act: () => placeMenu(p) })),
+    ...(own ? [{ title: 'Without Nucleus', label: own.label, sub: summary(own), act: () => placeMenu(own) }] : []),
+    ...d.people.map((p, i) => ({ title: i ? '' : 'People', label: p.label, tag: p.seat && `Player ${p.seat.slice(1)}`, sub: summary(p), act: () => personMenu(p) })),
+    { title: d.people.length ? '' : 'People', label: "Add someone's saves…", sub: 'From a folder or a USB stick', act: addPerson },
+    ...(d.backups.length ? [{ title: 'Undo', label: 'Earlier copies', sub: plural(d.backups.length, 'copy').replace('copys', 'copies'), act: backupsMenu }] : []),
+  ];
+}
+SCREENS.saves = {
+  render() {
+    const v = S.saves, items = savesItems();
+    const rows = items.map((it, i) => `${it.title ? `<p class="section-title">${esc(it.title)}</p>` : ''}<div class="row${v.busy ? ' disabled' : ''}" data-f="${i}"><span class="name">${esc(it.label)}${it.tag ? `<span class="tag">${esc(it.tag)}</span>` : ''}<small>${esc(it.sub)}</small></span></div>`).join('');
+    const none = v.data && v.data.supported && !players().length ? '<p class="desc">The players show up here once this game has been started in Nucleus.</p>' : '';
+    const body = !v.data ? '<div class="spinner"></div>' : !v.data.supported ? "<p class=\"empty\">This game's script does not say where its saves are, so they can't be managed here.</p>" : `${none}<div class="menu">${rows}</div>`;
+    return header(`${v.game.game} · Saves`) + `<main><div class="saves">${body}</div></main>` + footer(hint('a', 'Select'), hint('dpad', 'Move'), hint('b', 'Back'));
+  },
+  focusKey: () => String(S.saves.focus),
+  setFocus(k) { S.saves.focus = Number(k); },
+  onButton(pad, btn) {
+    const v = S.saves, items = savesItems();
+    if (v.busy) return;
+    v.focus = Math.max(0, Math.min(v.focus, items.length - 1));
+    if (btn === 'up' || btn === 'down') v.focus = Math.max(0, listMove(items.length, v.focus, btn));
+    else if (btn === 'b') closeSaves();
+    else if (btn === 'a' && items[v.focus]) items[v.focus].act();
+  },
+};

@@ -17,6 +17,7 @@ function usage() {
   nucleus-linux pads                     connected gamepads, in player order
   nucleus-linux play GAME [options]      start a split-screen session
   nucleus-linux gui [--windowed] [--no-browser] [--port N]   controller-only GUI (fullscreen by default)
+  nucleus-linux saves [same options]     the save manager on its own (also in the GUI)
   nucleus-linux sunshine-app [--remove]  add the GUI to Sunshine's app list (for Moonlight)
 
 play options:
@@ -112,10 +113,11 @@ function parsePlay(args) {
       await session.play(ref, o, log);
       break;
     }
+    case 'saves':
     case 'gui': {
       const gui = require('../lib/gui');
       const port = args.includes('--port') ? Number(args[args.indexOf('--port') + 1]) : undefined;
-      gui.start({ port, browser: !args.includes('--no-browser'), ...(args.includes('--windowed') ? { windowed: true } : {}) });
+      gui.start({ savesOnly: cmd === 'saves', port, browser: !args.includes('--no-browser'), ...(args.includes('--windowed') ? { windowed: true } : {}) });
       return;
     }
     case 'sunshine-app': {

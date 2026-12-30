@@ -15,7 +15,12 @@ const igdb = (id, size = 't_cover_big') => (id ? `https://images.igdb.com/igdb/i
 const PCOL = ['--p1', '--p2', '--p3', '--p4', '--p5', '--p6', '--p7', '--p8'];
 const pcol = (i) => `var(${PCOL[i % PCOL.length]})`;
 
-const S = { pads: [], games: [], gamesLoaded: false, screen: 'library', lib: 0, setup: null, hub: null, session: null };
+// The save manager on its own (nucleus-linux saves): the same page, starting from the games' saves.
+const SAVES_ONLY = new URLSearchParams(location.search).has('saves');
+const APP = SAVES_ONLY ? 'Nucleus Saves' : 'Nucleus Co-op';
+document.title = APP;
+
+const S = { pads: [], games: [], gamesLoaded: false, screen: 'library', lib: 0, setup: null, hub: null, session: null, saves: null, tab: SAVES_ONLY ? 'saves' : 'games' };
 const overlays = [];
 
 // ---------------------------------------------------------------- bits of UI
@@ -30,7 +35,7 @@ const shortName = (n) => String(n || 'Controller').replace(/^libvirtualhid\s*/i,
 function header(sub) {
   const chips = S.pads.slice(0, 4).map((p) => `<span class="pad-chip">${PAD_SVG}${esc(shortName(p.name))}</span>`).join('');
   const more = S.pads.length > 4 ? `<span class="pad-chip">+${S.pads.length - 4}</span>` : '';
-  return `<header><h1>Nucleus Co-op${sub ? `<small>${esc(sub)}</small>` : ''}</h1><span class="spacer"></span>
+  return `<header><h1>${APP}${sub ? `<small>${esc(sub)}</small>` : ''}</h1><span class="spacer"></span>
     <div class="pads">${S.pads.length ? chips + more : '<span class="pad-chip">No controllers</span>'}</div></header>`;
 }
 const footer = (...hints) => `<footer>${hints.filter(Boolean).join('')}<span class="spacer"></span></footer>`;
@@ -72,29 +77,42 @@ async function loadGames(refresh) {
 }
 
 // ---------------------------------------------------------------- library
+// Two tabs: Games (play) and Saves (the save manager, gui/saves.js). LB and RB switch.
+const savesTab = () => S.tab === 'saves';
+function setTab(tab) {
+  if (SAVES_ONLY || S.tab === tab) return;
+  S.tab = tab;
+  S.lib = Math.max(0, Math.min(S.lib, S.games.length - (savesTab() ? 1 : 0)));
+}
+const tabs = () => (SAVES_ONLY ? '' : `<nav class="tabs">${glyph('lb')}<span class="tab${savesTab() ? '' : ' on'}" data-btn="lb">Games</span><span class="tab${savesTab() ? ' on' : ''}" data-btn="rb">Saves</span>${glyph('rb')}</nav>`);
 const library = {
   render() {
     const tiles = S.games.map((g, i) => `<div class="tile" data-f="${i}">
         <div class="art">${g.hasCover ? `<img src="/art/${g.id}" alt="">` : ''}<span class="fallback">${g.hasCover ? '' : esc(g.game)}</span>
-        ${g.exe ? '' : '<span class="badge miss">Not found</span>'}</div>
+        ${g.exe || savesTab() ? '' : '<span class="badge miss">Not found</span>'}</div>
         <div class="label">${esc(g.game)}</div></div>`).join('');
-    const add = `<div class="tile add" data-f="${S.games.length}"><div class="art"><span class="plus">+</span><span>Get games</span></div><div class="label">From the Nucleus hub</div></div>`;
-    return header() + `<div class="focus-info" id="finfo"></div><main><div class="scroll"><div class="grid">${tiles}${add}</div>
-      ${S.gamesLoaded && !S.games.length ? '<p class="empty">No games yet. Pick <b>Get games</b> to download a game script from the Nucleus hub.</p>' : ''}</div></main>` +
-      footer(hint('a', 'Open'), hint('dpad', 'Move'), hint('start', 'Options'));
+    const add = savesTab() ? '' : `<div class="tile add" data-f="${S.games.length}"><div class="art"><span class="plus">+</span><span>Get games</span></div><div class="label">From the Nucleus hub</div></div>`;
+    return header() + tabs() + `<div class="focus-info" id="finfo"></div><main><div class="scroll"><div class="grid">${tiles}${add}</div>
+      ${S.gamesLoaded && !S.games.length ? `<p class="empty">${savesTab() ? 'No games yet, so there are no saves to manage.' : 'No games yet. Pick <b>Get games</b> to download a game script from the Nucleus hub.'}</p>` : ''}</div></main>` +
+      footer(hint('a', savesTab() ? 'Manage saves' : 'Open'), hint('dpad', 'Move'), SAVES_ONLY ? '' : hint(['lb', 'rb'], 'Games / Saves'), hint('start', 'Options'));
   },
   focusKey: () => String(S.lib),
   setFocus(k) { S.lib = Number(k); },
   after() {
     const g = S.games[S.lib];
+    if (savesTab()) { $('#finfo').innerHTML = g ? `<h2>${esc(g.game)}</h2><p>Open it to move, swap or keep its saves</p>` : ''; return; }
     $('#finfo').innerHTML = g
       ? `<h2>${esc(g.game)}</h2><p>${g.error ? 'The game script failed to load: ' + esc(g.error) : g.exe ? `Up to ${g.maxPlayers} players · ${esc(g.title)} v${esc(g.version)} by ${esc(g.maintainer)}` : `Game not found on this PC. Open it to point to its folder.`}</p>`
       : '<h2>Get games</h2><p>Browse the game scripts on hub.splitscreen.me and download one</p>';
   },
   onButton(pad, btn) {
-    const n = S.games.length + 1;
+    if (btn === 'lb') return setTab('games');
+    if (btn === 'rb') return setTab('saves');
+    if (btn === 'b' && savesTab()) return setTab('games');
+    const n = S.games.length + (savesTab() ? 0 : 1);
+    if (!n && btn !== 'start') return;
     if (['up', 'down', 'left', 'right'].includes(btn)) S.lib = gridMove(n, S.lib, btn);
-    else if (btn === 'a') { if (S.lib === S.games.length) openHub(); else openSetup(S.games[S.lib], pad); }
+    else if (btn === 'a') { if (!savesTab() && S.lib === S.games.length) openHub(); else if (savesTab()) openSaves(S.games[S.lib]); else openSetup(S.games[S.lib], pad); }
     else if (btn === 'start') openMenu();
   },
 };
@@ -121,6 +139,7 @@ function setupItems() {
   }
   if (g.steamId) items.push({ k: 'steam', label: 'Your Steam account', value: s.steamPlayer ? `Player ${s.steamPlayer}` : 'Off', cycle: true,
     desc: "One player plays on your own Steam account instead of a stand-in one, so their progress, achievements and online sign-ins (like Xbox Live in Halo) count. Steam must be running. The other players stay on stand-in accounts; the players' LAN then also has internet access." });
+  items.push({ k: 'saves', label: 'Saves', value: 'Move, swap or keep', desc: "Bring in someone's existing save, swap saves when people change places, or start a player from the beginning." });
   items.push({ k: 'layout', label: 'Screen split', value: (LAYOUTS.find((l) => l[0] === s.layout) || LAYOUTS[0])[1], cycle: true,
     desc: 'How the screen is divided. Automatic stacks 2 players top and bottom and puts 3 or 4 in a grid.' });
   items.push({ k: 'net', label: 'Network', value: s.hostNetwork ? 'Real network' : 'Private LAN', cycle: true,
@@ -164,7 +183,7 @@ const setup = {
     const it = setupItems()[S.setup.focus];
     const g = S.setup.game;
     let d = it && it.desc ? it.desc : '';
-    if (it && it.k === 'start') d = g.error ? g.error : !g.exe ? `${g.exeName} was not found in your Steam libraries.` : !S.setup.joined.length ? 'Everyone who wants to play presses A on their controller. One person can play with the keyboard and mouse instead.' : `${S.setup.joined.length} player${S.setup.joined.length > 1 ? 's' : ''} ready.${g.notes ? '\n\nNotes from the script: ' + g.notes.slice(0, 300) : ''}`;
+    if (it && it.k === 'start') d = g.error ? g.error : !g.exe ? `${g.exeName} was not found in your Steam libraries or Lutris.` : !S.setup.joined.length ? 'Everyone who wants to play presses A on their controller. One person can play with the keyboard and mouse instead.' : `${S.setup.joined.length} player${S.setup.joined.length > 1 ? 's' : ''} ready.${g.notes ? '\n\nNotes from the script: ' + g.notes.slice(0, 300) : ''}`;
     $('#sdesc').textContent = d;
   },
   onButton(pad, btn) {
@@ -181,6 +200,7 @@ const setup = {
       }
       if (it.k === 'start') startGame();
       else if (it.k === 'locate') openFolder(s.game);
+      else if (it.k === 'saves') openSaves(s.game);
       else if (it.k === 'remove') confirmBox(`Remove ${s.game.game}?`, 'Its game script is deleted from this list. The game itself is not touched.', [
         { label: 'Remove', danger: true, act: async () => { await api('/api/uninstall', { id: s.game.id }); S.screen = 'library'; S.lib = 0; await loadGames(); } },
         { label: 'Cancel', act: () => {} }]);
@@ -378,7 +398,7 @@ function openMenu() {
   const items = [
     { label: 'Close menu', act: () => {} },
     { label: 'Reload game list', act: () => loadGames(true) },
-    { label: 'Exit Nucleus Co-op', danger: true, act: () => api('/api/quit', {}).then(() => { document.body.innerHTML = '<p class="empty" style="margin-top:40vh">Closing…</p>'; }) },
+    { label: `Exit ${APP}`, danger: true, act: () => api('/api/quit', {}).then(() => { document.body.innerHTML = '<p class="empty" style="margin-top:40vh">Closing…</p>'; }) },
   ];
   const o = {
     focus: 0,
@@ -439,13 +459,19 @@ function openKeyboard(title, text, done) {
   pushOverlay(o);
 }
 
-function openFolder(game) {
+const openFolder = (game) => pickFolder({ title: `Find ${game.exeName}`, exe: game.exeName, async use(path) {
+  const j = await api('/api/locate', { id: game.id, path });
+  toast(`Found ${j.game.exe}`, 'good');
+  await loadGames();
+} });
+// use(path) runs when a folder is chosen; if it throws, the picker stays open. exe: a file to look for.
+function pickFolder({ title, exe = '', use }) {
   const o = {
     path: '', dirs: [], parent: null, hasExe: false, places: [], focus: 0, loading: true,
-    items() { return [{ k: 'use', label: o.hasExe ? `Use this folder (${game.exeName} is here)` : 'Use this folder' }, ...(o.parent ? [{ k: 'up', label: '↑  Up one folder' }] : []), ...o.dirs.map((d) => ({ k: 'dir', label: '📁  ' + d, d }))]; },
+    items() { return [{ k: 'use', label: o.hasExe ? `Use this folder (${exe} is here)` : 'Use this folder' }, ...(o.parent ? [{ k: 'up', label: '↑  Up one folder' }] : []), ...o.dirs.map((d) => ({ k: 'dir', label: '📁  ' + d, d }))]; },
     render() {
       const places = o.places.map((p) => `<span class="place${o.path === p.path || o.path.startsWith(p.path + '/') ? ' on' : ''}">${esc(p.name)}</span>`).join('');
-      return `<div class="dialog tall"><h2>Find ${esc(game.exeName)}</h2><div class="places">${places}</div><div class="path">${esc(o.path)}</div>
+      return `<div class="dialog tall"><h2>${esc(title)}</h2><div class="places">${places}</div><div class="path">${esc(o.path)}</div>
         <div class="menu">${o.loading ? '<div class="spinner"></div>' : o.items().map((it, i) => `<div class="row${it.k === 'use' ? (o.hasExe ? ' primary' : ' sub') : ''}" data-f="${i}"><span class="name">${esc(it.label)}</span></div>`).join('')}</div>
         <div style="display:flex;gap:1.4rem;color:var(--dim);font-size:0.85rem">${hint('a', 'Open')}${hint('x', 'Up')}${hint(['lb', 'rb'], 'Places')}${hint('y', 'Use this folder')}${hint('b', 'Cancel')}</div></div>`;
     },
@@ -454,7 +480,7 @@ function openFolder(game) {
     async go(p) {
       o.loading = true; render();
       try {
-        const j = await api('/api/dir?path=' + encodeURIComponent(p || '') + '&exe=' + encodeURIComponent(game.exeName));
+        const j = await api('/api/dir?path=' + encodeURIComponent(p || '') + '&exe=' + encodeURIComponent(exe));
         Object.assign(o, { path: j.path, dirs: j.dirs, parent: j.parent, hasExe: j.hasExe, places: j.places, focus: j.hasExe ? 0 : (j.parent ? 1 : 0) });
       } catch (e) { toast(e.message, 'error'); }
       o.loading = false; render();
@@ -462,10 +488,8 @@ function openFolder(game) {
     async use() {
       o.loading = true; render();
       try {
-        const j = await api('/api/locate', { id: game.id, path: o.path });
+        await use(o.path);
         closeOverlay(o);
-        toast(`Found ${j.game.exe}`, 'good');
-        await loadGames();
       } catch (e) { o.loading = false; toast(e.message, 'error'); render(); }
     },
     onButton(pad, btn) {

@@ -17,5 +17,8 @@ if [[ -n ${NL_PRE:-} && -s $NL_PRE ]]; then
     ( cd "$(dirname "$exe")" && PROTON_VERB=runinprefix "$UMU_RUN" "$exe" ) &
   done < "$NL_PRE"
   sleep 3
+  # Proton's default (waitforexitandrun) first waits until nothing runs in the prefix any more, so
+  # the game would never start while a pre-launch program such as a server is still running.
+  export PROTON_VERB=run
 fi
 exec "$UMU_RUN" "$@"

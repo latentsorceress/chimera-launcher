@@ -38,6 +38,7 @@ It has a fullscreen GUI that works entirely with controllers, on the PC itself o
 * [Installation](#installation)
 * [Quick start](#quick-start)
 * [GUI](#gui-controller-first-mouse-and-keyboard-work-too)
+* [Saves](#saves)
 * [Command line](#command-line)
 * [Game notes](#game-notes)
 * [Troubleshooting](#troubleshooting)
@@ -54,7 +55,7 @@ It has a fullscreen GUI that works entirely with controllers, on the PC itself o
 * gamescope (optional; use `--no-gamescope` without it)
 * KDE Plasma (optional; on Plasma the windows are tiled automatically)
 * For the GUI: Chromium (or Firefox) and python3
-* The games themselves, which you must own, installed normally through Steam (any library) or anywhere else with `--game-path`
+* The games themselves, which you must own, installed normally through Steam (any library) or Lutris, or anywhere else with `--game-path`
 
 ## Installation
 
@@ -64,6 +65,18 @@ There is nothing to build and there are no node packages to install. Clone the r
 git clone git@gitlab.com:latentsorceress/nucleus-linux.git
 ln -s "$PWD/nucleus-linux/bin/nucleus-linux" ~/.local/bin/nucleus-linux
 ```
+
+### AppImage
+
+`packaging/appimage/build.sh` builds `dist/nucleus-linux-x86_64.AppImage`, a single file that includes node, and `dist/nucleus-saves-x86_64.AppImage`, which is the same but opens the [save manager](#saves). The other [requirements](#requirements) (umu-launcher, GE-Proton, bubblewrap, gamescope, a browser and so on) still come from your system.
+
+```sh
+packaging/appimage/build.sh
+./dist/nucleus-linux-x86_64.AppImage              # opens the GUI
+./dist/nucleus-linux-x86_64.AppImage play ...     # any other command works as below
+```
+
+If you use `sunshine-app`, put the AppImage where it will stay first, and run it again if you move the file.
 
 ## Quick start
 
@@ -86,6 +99,7 @@ After `sunshine-app`, restart Sunshine once so that it re-reads its app list. La
 | Screen | Controls |
 |---|---|
 | **Library**: your installed games, with cover art | A opens a game, Menu (Start) opens the options (reload, exit) |
+| **Saves** tab: the [save manager](#saves) | RB opens it from the library, LB or B goes back to the games, A opens a game's saves |
 | **Game lobby** | Everyone presses **A on their own controller** to join, in player order. One person can play with the keyboard and mouse instead: pick **Keyboard & mouse player** or click the empty join slot. B leaves (player 1's B goes back). The d-pad changes the handler's options, which player uses your Steam account, the screen split, private LAN or real network, and Proton game fixes. Start starts the game. Settings are remembered per game. |
 | **Get games**: the hub's most-downloaded handlers | Y searches with an on-screen keyboard, A shows details and downloads |
 | **Find the game folder** (when a game isn't found automatically) | A opens a folder, X goes up, LB/RB jump between home, Steam libraries and drives, Y uses the current folder |
@@ -99,6 +113,26 @@ Details:
 * The page is a local web server (`lib/gui.js`) shown in a Chromium `--kiosk` app window. `NL_BROWSER` picks another browser, and `NL_GUI_PORT` fixes the port. A session runs `nucleus-linux play` with `--pad` set for each joined player. On KDE, the GUI window is kept below the game windows while a session runs and brought back afterwards.
 * Mouse: hovering focuses, left click is A, right click (or a click outside a dialog) is B, and the button hints at the bottom can be clicked. The pointer hides again on controller input.
 * Keyboard: arrow keys, Enter (A), Esc (B), X, Y, Tab (Start). The on-screen keyboard also takes typing.
+
+## Saves
+
+The **Saves** tab on the main screen (press RB), **Saves** on a game's page, `nucleus-linux saves`, or the portable `nucleus-saves-x86_64.AppImage` opens the save manager. It works with controllers only, and uses the same players and games as the GUI. For each game you can:
+
+* **Play with other saves**: give a player the saves from your own game, from another player or from a person. In Skyrim you can pick one character.
+* **Swap** two players' saves, for when people change places.
+* **Keep** saves under a person's name, and give them to any player later. Their latest progress is put back in their set when someone else takes their place in the save manager.
+* **Add someone's saves** from a folder or USB stick, and copy saves to one.
+* **Start fresh**: no saves, so the player begins a new game. Settings stay.
+* **Copy progress to your own game**: files are added, and only files with the same name are replaced.
+
+Details:
+
+* Whatever is about to be replaced is first kept under **Earlier copies**, where it can be put back. These copies stay until you delete them. They and people's saves are in `~/.local/share/nucleus-linux/saves/`.
+* Nothing is changed while a game that uses those saves is running.
+* Folders named after a Steam ID (Borderlands 2, Halo) are renamed for the player who gets them. A game that also checks the ID inside the file may still refuse it.
+* Saves come from the folder the handler names. Need for Speed: Most Wanted's handler names none, so it is listed in `lib/saves.js`; other such games can't be managed.
+* For games that save through Steam Cloud (Portal 2, Halo), your own saves can be copied to a player but are never changed.
+* A player shows up once they have played with nucleus-linux.
 
 ## Command line
 
@@ -138,6 +172,15 @@ To end a session, close the windows or press Ctrl+C.
 * If a game update moves that code, the patch is skipped and the log says so. Choose LAN by hand in every window then.
 * Known problem: with `--steam-player` (or **Your Steam account** in the GUI), that player's copy has closed itself shortly after starting. The cause is not known yet.
 
+### Skyrim Together Reborn
+
+* Skyrim Together loads SKSE and its plugins by itself. The launcher is given `SkyrimSE.exe`, so it does not ask for it.
+* It needs GE-Proton11-20 (`GE-Proton11-20-x86_64`) or GE-Proton10-34, and picks one of those by itself (`lib/game-setup.js`). With GE-Proton11-5 it closes seconds after starting. Setting `PROTONPATH` overrides the choice.
+* Each player gets a Wine prefix only for this game (`prefixes/skyrimtogether-pN`): old Visual C++ files in the shared ones crash SKSE plugins such as RaceMenu.
+* **No keyboard needed:** the server starts with player 1, and each player joins it a few seconds after loading a save or starting a new game. A failed or lost connection is retried. This is a small script added to each player's temporary copy of the Skyrim Together UI (`runtime/skyrim-together-autojoin.js`), never to your install.
+* All players get the mods enabled in your own game: `Plugins.txt` is copied from the Steam prefix at each start.
+* If a Skyrim Together update changes its UI, the log says joining by itself could not be set up. Then press Right Ctrl and connect by hand: player 1 to `127.0.0.1`, the others to `10.77.0.11` (with `--host-network`, all use `127.0.0.1`).
+
 ## Troubleshooting
 
 * **Logs:** the GUI writes one log per session to `~/.local/share/nucleus-linux/logs/` and keeps the last 20. The last line says what ended the session: a controller, the menu, or the games by themselves. Controller disconnects are listed too.
@@ -155,7 +198,7 @@ Each part follows what Nucleus does on Windows:
 | Jint runs `handler.js` | node `vm` with a `Game` / `Context` / `Nucleus.*` / `System.IO` API (`lib/handler-api.js`). Windows paths are mapped to `Z:\…` and resolved case-insensitively. |
 | Symlinked game copy per player (`Instance0..N`) | The same symlink farm, with the same exclusion and copy rules, in `~/.local/share/nucleus-linux/content/` (`lib/instance.js`). Anything a handler edits is turned into a private copy first, so the original install is never written to. |
 | Goldberg emulator per player | The same Goldberg build, pinned from the Nucleus repo. Nucleus' default SteamIDs and nicknames are kept (`lib/goldberg.js`). |
-| Per-player Windows user profile | One Wine prefix per player (`prefixes/pN`), prepared once per game. |
+| Per-player Windows user profile | One Wine prefix per player (`prefixes/pN`), prepared once per game. A few games get their own (`lib/game-setup.js`). |
 | Registry edits and extra programs from handlers | Collected into a `.reg` file and pre-launch commands that run inside the player's prefix. |
 | ProtoInput / x360ce / DevReorder input isolation | Each bwrap sandbox sees only its own `/dev/input/eventX` and js node. Other gamepads' hidraw nodes are masked. |
 | Window positioning | One gamescope window per player, placed by a KWin script that tiles by pid. |
@@ -191,6 +234,7 @@ All credit for split-screen on PC the Nucleus way goes to the people behind it:
 * The [Nucleus Co-op](https://github.com/SplitScreen-Me/splitscreenme-nucleus) developers and contributors, and [splitscreen.me](https://www.splitscreen.me). Nucleus Co-op is licensed under the GPL-3.0.
 * Every handler author on [hub.splitscreen.me](https://hub.splitscreen.me). The GUI and `nucleus-linux search` show who made each handler.
 * The authors of the Goldberg Steam emulator, Proton, GE-Proton, umu-launcher, gamescope, bubblewrap and Wine.
+* The app icon combines the Nucleus Co-op logo with Tux, the Linux penguin, by Larry Ewing (lewing@isc.tamu.edu) and [The GIMP](https://www.gimp.org).
 
 If you like what this does, please support Nucleus Co-op and the handler authors.
 
