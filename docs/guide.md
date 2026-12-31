@@ -113,7 +113,7 @@ Details:
 
 ## Game fixes
 
-Everything special about one game is in one folder, `Name (Year)`, in [`fixes/`](../fixes/README.md): what the app does by itself, saves to inject and scripts to run. Your own go in `~/.config/chimera-launcher/fixes/`, in folders of the same form.
+Everything special about one game is in one folder, `Name (Year)`, in [`fixes/`](../fixes/README.md), sorted by first letter: what the app does by itself, saves to inject and scripts to run. Your own go in `~/.config/chimera-launcher/fixes/`, in folders of the same form.
 
 **A game's page > Fixes** shows them:
 
@@ -141,7 +141,7 @@ Only games that need something special are listed here. All others use the same 
 ### Skyrim Together Reborn
 
 * Skyrim Together loads SKSE and its plugins by itself. The launcher is given `SkyrimSE.exe`, so it does not ask for it.
-* It needs GE-Proton11-20 (`GE-Proton11-20-x86_64`) or GE-Proton10-34, and picks one of those by itself (`fixes/Skyrim Together Reborn (2022)`). With GE-Proton11-5 it closes seconds after starting. Setting `PROTONPATH` overrides the choice.
+* It needs GE-Proton11-20 (`GE-Proton11-20-x86_64`) or GE-Proton10-34, and picks one of those by itself (`fixes/S/Skyrim Together Reborn (2022)`). With GE-Proton11-5 it closes seconds after starting. Setting `PROTONPATH` overrides the choice.
 * Each player gets a Wine prefix only for this game (`prefixes/skyrimtogether-pN`): old Visual C++ files in the shared ones crash SKSE plugins such as RaceMenu.
 * **No keyboard needed:** the server starts with player 1, and each player joins it a few seconds after loading a save or starting a new game. A failed or lost connection is retried. This is a small script added to each player's temporary copy of the Skyrim Together UI (`autojoin.js` in the same folder), never to your install.
 * All players get the mods enabled in your own game: `Plugins.txt` is copied from the Steam prefix at each start.

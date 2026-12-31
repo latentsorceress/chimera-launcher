@@ -1,16 +1,16 @@
 # Game fixes
 
-Everything special about one game is in one folder, named `Name (Year)`; nothing else in the app knows about particular games. All of it except `game.json` is optional:
+Everything special about one game is in one folder, named `Name (Year)`, inside the folder of its first letter (`0-9` for a number), such as `S/Skyrim Special Edition (2016)`; nothing else in the app knows about particular games. All of it except `game.json` is optional:
 
 ```
-Example Game (2016)/
+E/Example Game (2016)/
   game.json          which game it is
   index.js           what the app does by itself when you play together
   scripts/*.sh       scripts for the game's Fixes page (.sh, .py or .js)
   saves/<name>/      saves for the game's Fixes page: the files as they are in the game's save folder
 ```
 
-Your own go in `~/.config/chimera-launcher/fixes/`, in the same form; the app makes the folder when you add something on a game's Fixes page. Folders of the same name count as one, and an `index.js` of yours replaces the one here. Scripts and `index.js` are programs that run with your rights, so only add ones you trust.
+Your own go in `~/.config/chimera-launcher/fixes/`, in the same form but without the letter folders; the app makes the folder when you add something on a game's Fixes page. Folders of the same name count as one, and an `index.js` of yours replaces the one here. Scripts and `index.js` are programs that run with your rights, so only add ones you trust.
 
 `game.json`: a program name or a Steam ID is enough to recognise the game.
 
