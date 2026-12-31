@@ -41,7 +41,7 @@ This repository does not contain Nucleus itself, any handlers, emulator files, g
 Without a handler, each player in their own copy:
 
 * **Skyrim Special Edition** works.
-* **No Man's Sky** needs the real Steam client, so each player gets their own in a sandbox (`runtime/player-steam.sh`), signed in to their own account. It has started that way for one player. Two players at once are not yet tested.
+* **No Man's Sky** needs the real Steam client, so each player gets their own in a sandbox (`runtime/player-steam.sh`), signed in to their own account. One player got to the game's menu while the second was signing in. Two players in the game at once are not yet tested.
 * Other games that need the real Steam close right after they start, unless their fix says so (`ownSteam`).
 
 ## Not supported (yet)

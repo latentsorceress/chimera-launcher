@@ -8,6 +8,7 @@ E/Example Game (2016)/
   index.js           what the app does by itself when you play together
   scripts/*.sh       scripts for the game's Fixes page (.sh, .py or .js)
   saves/<name>/      saves for the game's Fixes page: the files as they are in the game's save folder
+  README.md          notes for people: what to know, and pictures
 ```
 
 Your own go in `~/.config/chimera-launcher/fixes/`, in the same form but without the letter folders; the app makes the folder when you add something on a game's Fixes page. Folders of the same name count as one, and an `index.js` of yours replaces the one here. Scripts and `index.js` are programs that run with your rights, so only add ones you trust.

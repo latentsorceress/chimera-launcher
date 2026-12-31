@@ -140,12 +140,7 @@ Only games that need something special are listed here. All others use the same 
 
 ### No Man's Sky
 
-* It does not start without the real Steam, so side by side opens a separate Steam for each player. **Everyone needs their own Steam account with their own copy of the game.** It is installed once.
-* Start **Side by side** as usual. A player who is not signed in gets Steam's sign-in in their part of the screen first (their phone can scan the QR code), and then the game. The first time, Steam also downloads itself, Proton and shaders: several minutes and about 9 GB per player. **Fixes > Set up this player's Steam** does the same for one player beforehand.
-* Quit the game to close that player's Steam.
-* To play together, join each other in the game, through its own online multiplayer.
-* Saves are in each player's own Steam, so the **Saves** page does not show them. All of it is in `~/.local/share/chimera-launcher/steam-homes/`.
-* If your own Steam updates the game, let it finish before you play.
+Every player needs their own Steam account and copy of the game. See [its own page](../fixes/N/No%20Man's%20Sky%20(2016)/README.md).
 
 ### Skyrim Together Reborn
 
