@@ -1,0 +1,1 @@
+{"runner": ["dolphin"], "programs": ["dolphin-emu"], "flatpak": ["org.DolphinEmu.dolphin-emu"], "fullscreen": "window"}

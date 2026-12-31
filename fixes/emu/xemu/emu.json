@@ -1,0 +1,1 @@
+{"runner": ["xemu"], "programs": ["xemu"], "flatpak": ["app.xemu.xemu"]}

@@ -53,3 +53,39 @@ module.exports = {
 `prepare`: `instRoot` is the player's copy of the game folder, `i` the player's number from 0, `hostIp` player 1's address, and `userDir` and `origUser` the Windows user folders of the player and of your own Steam copy (`null` if there is none). Files in `instRoot` can be links to the real game: call `materialize(instRoot, file)` before writing to one. `setIni(text, { Key: value })` changes values in an .ini, and `download(name, { file: [url, sha256] }, log)` gets a mod's files once and returns their folder, or `null` without internet.
 
 If several fixes match a game, all of them apply.
+
+## Emulators
+
+Fixes for an emulator count for every game that uses it. They are in `emu/`, in a folder with the emulator's name, not sorted by letter:
+
+```
+emu/PCSX2/
+  emu.json                                        how to recognise it
+  index.js                                        what the app does by itself before a game starts in it
+  apply_ps5_mapping_to_all_controllers.js         scripts for its menu on a game's page (.sh, .py or .js)
+  _pads.js                                        names that start with _ are not in the menu
+```
+
+Your own go in `~/.config/chimera-launcher/fixes/emu/<name>/`; for an emulator that is here already, only the scripts are needed.
+
+`emu.json`: only `runner` or `programs` is needed.
+
+```json
+{ "runner": ["pcsx2"], "programs": ["pcsx2"], "flatpak": ["net.pcsx2.PCSX2"], "fullscreen": "fullscreen" }
+```
+
+* `runner`: its runners in Lutris, by their short name.
+* `programs` and `flatpak`: how a title that does not use that runner starts it. A program counts if its file name begins like this.
+* `fullscreen`: the name of the option for it in Lutris' runner, or `window` to have KWin do it. Leave it out if Lutris opens it in fullscreen anyway.
+
+Scripts have `# Title: ...` and `# About: ...` like those of games. They get `NL_EMULATOR` (its name) and `NL_PADS` (how many controllers are connected). They should refuse to run while the emulator is open, if it writes its settings when it closes, and keep a copy of what they change.
+
+`index.js`:
+
+```js
+module.exports = {
+  prepare({ log, direct, once }) {},   // direct: the game starts the emulator itself, without its runner in Lutris.
+                                       // once('name', act) does something only the first time, so it can be undone by hand
+  ownFullscreen: true,                 // prepare takes care of fullscreen for direct games, so KWin does not
+};
+```

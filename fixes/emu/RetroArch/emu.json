@@ -1,0 +1,1 @@
+{"runner": ["libretro"], "programs": ["retroarch"], "flatpak": ["org.libretro.RetroArch"]}

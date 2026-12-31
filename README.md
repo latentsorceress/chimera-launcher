@@ -4,7 +4,7 @@
 
 Chimera puts the games you have in Steam, Lutris and your own folders in one fullscreen library.
 
-* **Play** any of them the normal way, with your own saves
+* **Play** any of them the normal way, with your own saves. Emulators from Lutris open in fullscreen, with their own menu of fixes such as controller mappings
 * **Play together** in split screen, with the community's [Nucleus Co-op](https://github.com/SplitScreen-Me/splitscreenme-nucleus) scripts
 * **Play side by side**, everyone in their own copy with their own saves, in games without LAN play or a script 
 * **Everyone on their own Steam account**, in games that need the real Steam such as No Man's Sky: each player has their own sign-in and their own copy of the game
