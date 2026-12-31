@@ -2,6 +2,7 @@
 
 * [Controls](#controls)
 * [Your library](#your-library)
+* [Emulators](#emulators)
 * [During a game](#during-a-game)
 * [Screens](#screens)
 * [Network](#network)
@@ -50,6 +51,19 @@ The library shows every game installed in Steam, everything installed in Lutris 
 **Menu → Settings** has six themes, the poster size (also X on the main screen), what to look in, and your game folders. By default those are a `Games` folder in your home folder and on each mounted drive. Handlers also look for their game in these folders.
 
 **Hidden games**: games you hid in Steam or Lutris are hidden here too (Settings can turn that off). **Hide from the library** on a game's page hides any other. **Menu → Settings → What to show** lists every game to hide or bring back into view.
+
+## Emulators
+
+Games that Lutris runs with an emulator open in fullscreen when you start them here. That counts for games that use Lutris' runner for the emulator, and for titles of their own that start it themselves: its program, its Flatpak or a start script with either in it.
+
+* Where Lutris has a fullscreen option for the emulator, such as PCSX2, Chimera turns it on the first time you start a game with it. It then also counts for games started in Lutris. If you turn it off there, in the settings of that runner, it stays off. A game with its own setting in Lutris keeps it. For titles that start PCSX2 themselves, its own setting is turned on instead, also once.
+* Dolphin, DuckStation, openMSX, RPCS3, Ryujinx and Vita3K have no such option in Lutris. Chimera makes their windows fullscreen itself, which needs KDE Plasma. It does the same for titles that start another emulator than PCSX2 themselves.
+* **Second controller in PCSX2:** PCSX2 finds a second controller but gives it no buttons, so it does nothing. If player 2 has none, Chimera gives them the usual ones before the game starts. Buttons you have set yourself are left alone, and your settings from before are kept next to it as `PCSX2.ini.before-chimera`. Close PCSX2 first if it is open.
+
+**The emulator's name on a game's page**, such as **PCSX2**, lists the fixes for that emulator. They change the emulator itself, so they count for every game that uses it.
+
+* **Apply Xbox One / PS5 / Switch Pro mapping to all controllers** gives every player of PCSX2 the same buttons, each on their own controller: players 1 and 2, and more if more controllers are connected. Buttons you have set yourself are replaced; the settings from before are kept as `PCSX2.ini.before-mapping`. PCSX2 goes by where a button is, not by its name, so these three come out the same today.
+* **Add a script…** copies one of yours into `~/.config/chimera-launcher/fixes/emu/`, in the folder of that emulator. Only add scripts you trust.
 
 ## During a game
 
@@ -142,7 +156,7 @@ Details:
 
 ## Game fixes
 
-Everything special about one game is in one folder, `Name (Year)`, in [`fixes/`](../fixes/README.md), sorted by first letter: what the app does by itself, saves to inject and scripts to run. Your own go in `~/.config/chimera-launcher/fixes/`, in folders of the same form.
+Everything special about one game is in one folder, `Name (Year)`, in [`fixes/`](../fixes/README.md), sorted by first letter: what the app does by itself, saves to inject and scripts to run. Your own go in `~/.config/chimera-launcher/fixes/`, in folders of the same form. Fixes for an [emulator](#emulators) are in `emu/`, by its name.
 
 **A game's page > Fixes** shows them:
 
@@ -186,5 +200,6 @@ Every player needs their own Steam account and copy of the game. See [its own pa
 * **The pause menu does not open:** hold View and Menu on the *same* controller for half a second. The log lists each press, and says when they were let go too early.
 * **Lag or stuck input with Bluetooth controllers:** try USB cables first. A weak Bluetooth link looks just like a slow game.
 * **A game closes right after it starts, or does not start:** try the recommended [Proton version](#proton-version).
+* **The second controller does nothing in a PS2 game:** close PCSX2 and start the game from Chimera. See [Emulators](#emulators).
 * **A game hangs while it starts for the first time:** try `--no-protonfixes`.
 * **Players can't find each other:** use the private LAN (the default), not `--host-network`.

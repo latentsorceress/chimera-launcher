@@ -39,9 +39,12 @@ function scriptMenu(s) {
 }
 async function runScript(s, t) {
   await api('/api/fixes/run', { key: S.fixes.key, script: s.id, id: t.id, to: t.to });
+  return showRun(`${s.title} · ${targetTitle(t)}`);
+}
+async function showRun(title) {
   const o = {
     r: { lines: [], done: false }, focus: 0,
-    render: () => `<div class="dialog tall" style="width:min(56rem,94vw)"><h2>${esc(s.title)} · ${esc(targetTitle(t))}</h2><pre class="output">${esc(o.r.lines.slice(-200).join('\n') || (o.r.done ? 'It said nothing.' : 'Running…'))}</pre>
+    render: () => `<div class="dialog tall" style="width:min(56rem,94vw)"><h2>${esc(title)}</h2><pre class="output">${esc(o.r.lines.slice(-200).join('\n') || (o.r.done ? 'It said nothing.' : 'Running…'))}</pre>
       <div class="menu"><div class="row${o.r.done ? ' primary' : ' danger'}" data-f="0"><span class="name">${o.r.done ? (!o.r.code ? 'Done · close' : o.r.stopped ? 'Stopped · close' : 'It failed · close') : 'Stop it'}</span></div></div></div>`,
     focusKey: () => '0', setFocus() {},
     async onButton(pad, btn) {
@@ -93,6 +96,18 @@ function newSave() {
     { label: 'From a folder…', sub: 'A download or a USB stick', act: () => pickFolder({ title: 'Which folder has the save?', use: async (path) => named(path.split('/').pop(), { path }) }) }]);
 }
 const newScript = () => pickFolder({ title: 'Which script?', files: ['sh', 'py', 'js'], use: async (path) => sure('Add this script?', `${path}\nIt can do anything you can do on this PC, so only add scripts you trust.`, 'Add', () => withYear((year) => failed(fixesDo('script', { path, year }, (t) => `“${t}” is in the fixes folder now`)))) });
+
+// An emulator's own fixes (fixes/emu/<name>), from the page of any game that uses it.
+async function openEmulator(e) {
+  const d = (await api('/api/emulator?key=' + encodeURIComponent(e.key))).emulator;
+  const start = (s) => async () => { await api('/api/emulator/run', { key: e.key, script: s.id }); return showRun(s.title); };
+  const again = (what, body, done) => async () => { await api('/api/emulator/' + what, { key: e.key, ...body }); toast(done, 'good'); return openEmulator(e); };
+  choose(d.name, `These change ${d.name} itself, so they count for every game that uses it.`, [
+    ...d.scripts.map((s) => ({ label: s.title, sub: s.about, act: s.own ? () => choose(s.title, s.about, [{ label: 'Run', act: start(s) },
+      { label: 'Remove', danger: true, act: () => sure(`Remove “${s.title}”?`, 'It is deleted from the fixes folder. What it changed stays.', 'Remove', again('remove', { script: s.id }, 'Removed')) }]) : start(s) })),
+    { label: 'Add a script…', sub: `A .sh, .py or .js file. It is copied to ${d.dir}`, act: () => pickFolder({ title: 'Which script?', files: ['sh', 'py', 'js'],
+      use: async (path) => sure('Add this script?', `${path}\nIt can do anything you can do on this PC, so only add scripts you trust.`, 'Add', again('script', { path }, 'Added'))}) }]);
+}
 
 function fixesItems() {
   const d = S.fixes.data; if (!d) return [];

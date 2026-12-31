@@ -97,6 +97,7 @@ function gameItems() {
   for (const h of e.handlers.slice(0, 4)) items.push({ title: title(), label: 'Get a Nucleus script', value: h.title, sub: `To play together · ${h.verified ? 'verified · ' : ''}${h.downloads.toLocaleString()} downloads · by ${h.author}`, act: (pad) => openDetail(h, pad) });
   if (e.exe && !solo && e.playWith) items.push({ title: title(), label: 'Set up side by side', sub: `Everyone plays their own game, with their own saves${e.antiCheat ? '. This game has anti-cheat, which can stop it from starting this way' : ''}`, act: (pad) => makeSolo({ key: e.key }, pad) });
   if (infos.length) items.push({ title: 'More', label: 'Saves', sub: 'Move, swap or keep the saves of split screen players', act: () => (infos.length === 1 ? openSaves(infos[0]) : choose('Which saves?', '', infos.map((g) => ({ label: g.solo ? 'Side by side' : g.title, sub: g.solo ? 'Everyone in their own game' : 'Playing together', act: () => openSaves(g) })))) });
+  if (e.emulator) items.push({ title: 'Emulator', label: e.emulator, sub: `Controller mappings and other fixes, for every game that uses ${e.emulator}`, act: () => openEmulator(e) });
   items.push({ title: infos.length ? '' : 'More', label: 'Fixes', sub: 'Add a save, run a script, or put your own here', act: () => openFixes(e) });
   items.push({ label: 'Hide from the library', sub: 'Settings > What to show brings it back', act: () => hideGame(e) });
   return items;

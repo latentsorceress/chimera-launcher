@@ -30,6 +30,12 @@ Each part follows what Nucleus does on Windows:
 
 This repository does not contain Nucleus itself, any handlers, emulator files, games or other people's saves.
 
+## Emulators
+
+`lib/emulators.js` finds out which emulator a game in Lutris uses, from its runner or from what it starts. Before a start it turns on Lutris' own fullscreen option for that runner, once, or has KWin make the window fullscreen if there is none. Everything about one emulator is in [`fixes/emu/<name>/`](../fixes/README.md#emulators): for PCSX2 that also fills in player 2's buttons when there are none.
+
+Tried with a real game in PCSX2 through Lutris' runner. The other emulators, and titles that start one themselves, were only tried with stand-ins.
+
 ## Cancelled starts
 
 Steam and Lutris start a game some time after they are asked to, and cannot be told to stop. When a start is cancelled, `lib/late.js` stays behind and ends the game if it opens. For Steam it follows that one start in Steam's `console_log.txt`, so a later start is left alone, and it lets Steam's installers finish.
