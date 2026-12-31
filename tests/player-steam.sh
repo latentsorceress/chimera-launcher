@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Title: Set up this player's Steam
-# About: Opens a separate Steam for the player you pick. Each signs in once, with their own account, and starts the game there.
+# About: Opens a separate Steam for the player you pick. Each signs in once, with their own account, and starts the game there. Split screen does not use it yet.
 #
 # A test, not part of the app yet: does a second, real Steam client work beside the user's own, and does
 # No Man's Sky stay open on it? If so, a player can play on it (a second --steam-player).
@@ -149,13 +149,24 @@ PLEASE WAIT the first time: Steam downloads and updates itself in player $PLAYER
 can take several minutes, and its window can stay black or close and open again. Leave it until it asks to sign in.
   1. Player $PLAYER signs in with their own account, which needs its own copy of the game: scan the QR code with
      the Steam app on their phone. Steam then closes and opens again, as Big Picture.
-  2. Start the game there. It is installed already; Steam may first get Proton and its runtime.
+  2. Start the game THERE, in that Steam. Split screen in Chimera does not use these sign-ins yet.
+     Update the game in your own Steam first, or it is downloaded again for each player.
+     It is installed already; Steam may first get Proton and its runtime.
      If Steam wants to download the whole game (about 30 GB), stop it: then it did not accept the install.
   3. See if it stays open, then start it in your own Steam as well.
 To end: Power > Exit in that Steam, or Ctrl+C ("Stop it" in the app) here.
 Logs: $LOG
       $PHOME/steam-$APPID.log
 T
+# Stopped from outside ("Stop it" in the app, or Ctrl+C): that is fine once the player is signed in.
+stopped() {
+  trap '' TERM INT
+  if grep -qE '"[0-9]{17}"' "$PHOME/.local/share/Steam/config/loginusers.vdf" 2>/dev/null; then
+    echo "Closed. Player $PLAYER is signed in, so next time their Steam opens without asking."; exit 0
+  fi
+  echo "Closed before player $PLAYER signed in. Run it again to sign in."; exit 1
+}
+trap stopped TERM INT
 # Steam has no setting for how to sign in. Its normal window has the QR code beside the password, so that one
 # opens until an account is there, and is closed once it is.
 # shellcheck disable=SC2016
