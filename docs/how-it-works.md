@@ -30,6 +30,10 @@ Each part follows what Nucleus does on Windows:
 
 This repository does not contain Nucleus itself, any handlers, emulator files, games or other people's saves.
 
+## Cancelled starts
+
+Steam and Lutris start a game some time after they are asked to, and cannot be told to stop. When a start is cancelled, `lib/late.js` stays behind and ends the game if it opens. For Steam it follows that one start in Steam's `console_log.txt`, so a later start is left alone, and it lets Steam's installers finish.
+
 ## A Steam for every player
 
 For games that close without the real Steam, `runtime/player-steam.sh` runs the real Steam client once per player:
