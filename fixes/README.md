@@ -34,12 +34,12 @@ and a `Where to get this save.txt` with the same for people who look in the fold
 ```js
 module.exports = {
   // Everything below is optional.
-  protons: ['GE-Proton10-34'],            // versions that work, best first; the first one installed is used
+  protons: ['GE-Proton10-34'],            // versions that work, best first; the first one installed is used, unless one is picked in the lobby
   prefix: 'example',                      // own Wine prefixes instead of the shared ones
   launch({ exe, log, resolveCI, toWin }) { return { args: ['-windowed'], readOnly: ['/folder/to/protect'] }; },
   prepare({ instRoot, i, options, hostIp, origUser, userDir, log, resolveCI, materialize }) {},   // for each player, before the start
   patches: [{ name, manual, find: Buffer, put: Buffer }],   // changes to the player's copy of the program (lib/patch.js)
-  ownSteam: true,                         // side by side: closes without the real Steam, so every player gets their own (lib/player-steam.js)
+  ownSteam: true,                         // side by side: closes without the real Steam, so every player gets their own (lib/player-steam.js), and `protons` is not used
   dlls: ['winmm'],                        // use these files from the game's folder, not Wine's own (for mods)
   options: [{ key: 'ExampleCheats', name: 'Cheats', desc: '', value: false }],   // more choices for the lobby; prepare gets them in options
   saveName(file) { return file; },        // where a file of an injected save goes in the save folder, or null

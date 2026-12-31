@@ -83,8 +83,67 @@ const nextPoster = (d = 1) => saveSetting({ posters: POSTERS[(POSTERS.findIndex(
 function openSetup(game, pad, joined) {
   const values = {};
   for (const o of game.options) values[o.key] = o.value;
-  S.setup = { game, values, joined: joined || (realPad(pad) ? [pad] : pad === KBM ? [KBM] : []), focus: 0, layout: game.settings.layout, hostNetwork: game.settings.hostNetwork, noProtonfixes: game.settings.noProtonfixes };
+  S.setup = { game, values, who: {}, joined: joined || (realPad(pad) ? [pad] : pad === KBM ? [KBM] : []), focus: 0, layout: game.settings.layout, hostNetwork: game.settings.hostNetwork, noProtonfixes: game.settings.noProtonfixes, proton: game.settings.proton };
   S.screen = 'setup';
+  if (game.ownSteam) loadPeople();
+}
+// ---- whose Steam each player uses, in games where everyone has their own (lib/player-steam.js)
+const NEW = 'new';
+async function loadPeople() { try { S.people = (await api('/api/people')).people; } catch { S.people = []; } render(); }
+// The person in each place: whom they picked, else who was there last time, else the next one who is signed in.
+function seated() {
+  const s = S.setup, ids = (S.people || []).map((p) => p.id), last = s.game.settings.people || [], out = s.joined.map(() => null);
+  s.joined.forEach((ev, i) => { const w = s.who[ev]; if (w === NEW || (ids.includes(w) && !out.includes(w))) out[i] = w; });
+  s.joined.forEach((ev, i) => { if (!out[i] && ids.includes(last[i]) && !out.includes(last[i])) out[i] = last[i]; });
+  return out.map((w, i) => { if (!w) out[i] = w = ids.find((x) => !out.includes(x)) || NEW; return w; });
+}
+const personName = (id) => (id === NEW ? 'Someone new' : ((S.people || []).find((p) => p.id === id) || {}).name || '');
+// Whoever is picked and already in another place changes places with this player.
+function seat(i, id) {
+  const s = S.setup, now = seated(), j = id === NEW ? -1 : now.indexOf(id);
+  if (j >= 0) now[j] = now[i];
+  now[i] = id; s.joined.forEach((ev, k) => { s.who[ev] = now[k]; });
+}
+function pickPerson(i) {
+  const now = seated();
+  choose(`Whose Steam does player ${i + 1} use?`, 'Everyone needs their own Steam account, with their own copy of the game.', [
+    ...(S.people || []).map((p) => ({ label: p.name, sub: now.indexOf(p.id) < 0 ? '' : now[i] === p.id ? 'Now' : `Now player ${now.indexOf(p.id) + 1} · you change places`, act: () => seat(i, p.id) })),
+    { label: 'Someone new', sub: 'They sign in when the game starts, with the Steam app on their phone', act: () => seat(i, NEW) },
+    ...((S.people || []).length ? [{ label: 'Forget someone…', danger: true, act: forgetPerson }] : [])]);
+}
+// Asked before every start, so that nobody plays on someone else's account by accident.
+function askWho(start) {
+  const o = {
+    focus: 0,
+    render() {
+      const now = seated();
+      return `<div class="dialog list" style="width:min(44rem,92vw)"><h2>Who is playing?</h2><div class="body">Everyone uses their own Steam account. Select a player to change who it is.</div>
+        <div class="menu">${now.map((id, i) => `<div class="row" data-f="${i}"><span class="name">Player ${i + 1}<small>${id === NEW ? 'Signs in when the game starts' : 'Signed in'}</small></span><span class="value"><span class="arrow">◀</span>${esc(personName(id))}<span class="arrow">▶</span></span></div>`).join('')}
+          <div class="row primary" data-f="${now.length}"><span class="name">Start game</span></div></div>
+        <div style="display:flex;gap:1.4rem;color:var(--dim);font-size:0.85rem">${hint('a', 'Select')}${hint('dpad', 'Change')}${hint('b', 'Back')}</div></div>`;
+    },
+    focusKey: () => String(o.focus),
+    setFocus(k) { o.focus = Number(k); },
+    async onButton(pad, btn) {
+      const n = S.setup.joined.length; o.focus = Math.min(o.focus, n);
+      if (btn === 'up' || btn === 'down') o.focus = listMove(n + 1, o.focus, btn);
+      else if ((btn === 'left' || btn === 'right') && o.focus < n) change({ k: 'who', i: o.focus, id: seated()[o.focus] }, btn === 'right' ? 1 : -1);
+      else if (btn === 'b') closeOverlay(o);
+      else if (btn === 'a' && o.focus < n) pickPerson(o.focus);
+      else if (btn === 'a' || btn === 'start') { closeOverlay(o); if (n) await start(); }
+    },
+  };
+  pushOverlay(o); notAtOnce();
+}
+// A second press right after the one that opened a question does not answer it.
+function notAtOnce() {
+  const o = overlays[overlays.length - 1], on = o.onButton, t = Date.now();
+  o.onButton = (pad, btn) => ((btn === 'a' || btn === 'start') && Date.now() - t < 700 ? undefined : on(pad, btn));
+}
+function forgetPerson() {
+  choose('Forget whom?', 'They are signed out on this PC.', S.people.map((p) => ({ label: p.name, danger: true, act: () => sure(`Forget ${p.name}?`,
+    'Their sign-in and their Steam on this PC are deleted, with any saves that are not in the Steam Cloud. Their account is not changed. This cannot be undone.', 'Forget', async () => {
+      S.people = (await api('/api/people/remove', { id: p.id })).people; toast(`${p.name} was forgotten`, 'good'); }) })));
 }
 // One player needs no split screen: the game itself is played, the normal way.
 const playsAlone = () => (S.setup.joined.length === 1 && S.entries.find((e) => e.playWith && e.ids.includes(S.setup.game.id))) || null;
@@ -111,6 +170,8 @@ function setupItems() {
   items.push({ k: 'screens', label: 'Screens', value: 'Who plays where', desc: 'Which screen each player is on, for when more than one is connected.' });
   items.push({ k: 'net', label: 'Network', value: s.hostNetwork ? 'Real network' : 'Private LAN', cycle: true,
     desc: 'Private LAN keeps the players on their own network, so they find each other like PCs on a LAN. Use the real network only for games that need the internet.' });
+  items.push({ k: 'proton', label: 'Proton', value: s.proton || 'Automatic',
+    desc: `What runs this Windows game on Linux. Press A to see what works for people on ProtonDB, and to pick one. Playing alone does not use this: that is ${alone ? alone.playWith : 'Steam'}'s own setting.` });
   items.push({ k: 'fixes', label: 'Proton game fixes', value: s.noProtonfixes ? 'Off' : 'On', cycle: true,
     desc: "GE-Proton's automatic per-game fixes. Turn them off if preparing the game hangs." });
   if (g.exe && !g.solo) items.push({ k: 'locate', label: 'Change game folder', value: g.exe.split('/').slice(-3, -1).join('/'), desc: g.exe });
@@ -127,7 +188,7 @@ const setup = {
       const pad = ev && S.pads.find((p) => p.ev === ev);
       const who = ev === KBM ? 'Keyboard & mouse' : shortName(pad && pad.name);
       slots += ev
-        ? `<div class="slot joined" style="--pc:${pcol(i)}"><div class="num">${i + 1}</div><div class="who"><b>Player ${i + 1}</b>${esc(who)}</div></div>`
+        ? `<div class="slot joined" style="--pc:${pcol(i)}"><div class="num">${i + 1}</div><div class="who"><b>Player ${i + 1}</b>${g.ownSteam && !playsAlone() ? `${esc(personName(seated()[i]))}<br>` : ''}${esc(who)}</div></div>`
         : i === s.joined.length
           ? `<div class="slot waiting"${s.joined.includes(KBM) ? '' : ' data-join="kbm" title="Click to join with keyboard and mouse"'}><div class="num">${i + 1}</div><div class="who">Press A to join${s.joined.includes(KBM) ? '' : '<br>or click here for keyboard & mouse'}</div></div>`
           : `<div class="slot"><div class="num">${i + 1}</div><div class="who">Open</div></div>`;
@@ -170,6 +231,7 @@ const setup = {
       else if (it.k === 'locate') openFolder(s.game);
       else if (it.k === 'prepare') return setUpPlayers(s);
       else if (it.k === 'notes') return confirmBox('How to play', s.game.notes, [{ label: 'Close', act: () => {} }]);
+      else if (it.k === 'proton') return pickProton(s);
       else if (it.k === 'saves') openSaves(s.game);
       else if (it.k === 'screens') openScreens(s.joined.length);
       else if (it.k === 'program') return pickProgram(`id=${s.game.id}`, (rel) => makeSolo({ id: s.game.id, rel }, pad, s.joined));
@@ -189,6 +251,21 @@ const setup = {
     if (btn === 'start' && (s.joined.includes(pad) || !realPad(pad))) startGame();
   },
 };
+// Which Proton: the installed ones, those that work for most people on ProtonDB first.
+async function pickProton(s) {
+  const d = await api('/api/proton?id=' + s.game.id), of = (id) => (d.installed.find((p) => p.id === id) || {}).label;
+  const set = (id) => async () => { await api('/api/proton', { id: s.game.id, proton: id }); s.proton = s.game.settings.proton = id; toast(id ? `${of(id)} will be used` : 'Proton is chosen automatically', 'good'); };
+  const share = (x) => `works for ${x.yes} of ${x.yes + x.no} people`, now = (id) => (id === s.proton ? ' · now' : '');
+  const here = d.advice.filter((x, i) => x.use && d.advice.findIndex((y) => y.use === x.use) === i).sort((a, b) => b.best - a.best);
+  const at = d.advice.findIndex((x) => x.best), better = d.advice.slice(0, at < 0 ? 3 : at).filter((x) => !x.use);
+  choose('Which Proton?', [
+    d.rating ? `ProtonDB rates this game ${d.rating.tier}, from ${plural(d.rating.total, 'report')}.` : !s.game.steamId ? 'This game is not on Steam, so ProtonDB has no reports of it.' : d.advice.length ? '' : 'ProtonDB has too few recent reports of this game to recommend one.',
+    d.advice.length ? `The numbers are from ProtonDB's reports of the two years up to ${when(d.until)}.` : '',
+    better.length ? `Not installed here: ${better.map((x) => `${x.label} (${share(x)})`).join(', ')}.` : ''].filter(Boolean).join('\n'), [
+    { label: 'Automatic', sub: `${s.game.ownSteam ? 'Steam decides' : "Chimera's usual one, or the one this game is known to need"}${now('')}`, act: set('') },
+    ...here.map((x) => ({ label: `${of(x.use)}${x.best ? ' · Recommended' : ''}`, sub: `${x.label === of(x.use) ? '' : x.label + ': '}${share(x)}${now(x.use)}`, act: set(x.use) })),
+    ...d.installed.filter((p) => !here.some((x) => x.use === p.id)).map((p) => ({ label: p.label, sub: `No reports to go by${now(p.id)}`, act: set(p.id) }))]);
+}
 // Makes the prefixes of the first players without starting the game.
 async function setUpPlayers(s) {
   const g = s.game, { ready } = await api('/api/prepared?id=' + g.id);
@@ -224,6 +301,7 @@ function change(it, d) {
   const s = S.setup;
   const cyc = (list, cur) => list[(list.indexOf(cur) + d + list.length) % list.length];
   if (it.k === 'kbm') toggleKbm();
+  else if (it.k === 'who') seat(it.i, cyc([...(S.people || []).map((p) => p.id), NEW], it.id));
   else if (it.k === 'layout') s.layout = cyc(LAYOUTS.map((l) => l[0]), s.layout);
   else if (it.k === 'net') s.hostNetwork = !s.hostNetwork;
   else if (it.k === 'fixes') s.noProtonfixes = !s.noProtonfixes;
@@ -241,14 +319,15 @@ function toggleKbm() {
   else if (s.joined.length >= s.game.maxPlayers) toast(`This game supports at most ${s.game.maxPlayers} players`, 'error');
   else s.joined.push(KBM);
 }
-async function startGame() {
+async function startGame(asked = false) {
   const s = S.setup, g = s.game, alone = playsAlone();
   if (alone) return runGame(alone).catch((e) => toast(e.message, 'error'));
   if (g.error) return toast('The game script failed to load: ' + g.error, 'error');
   if (!g.exe) return toast(`Find the game folder first (${g.exeName} was not found)`, 'error');
   if (!s.joined.length) return toast('Press A on each controller to join first, or add the keyboard & mouse player', 'error');
+  if (g.ownSteam && !asked) return askWho(() => startGame(true));
   try {
-    const j = await api('/api/play', { id: g.id, pads: s.joined, options: s.values, layout: s.layout, hostNetwork: s.hostNetwork, noProtonfixes: s.noProtonfixes, dryRun: !!window.NL_DRY });
+    const j = await api('/api/play', { id: g.id, pads: s.joined, people: g.ownSteam ? seated() : undefined, options: s.values, layout: s.layout, hostNetwork: s.hostNetwork, noProtonfixes: s.noProtonfixes, proton: s.proton, dryRun: !!window.NL_DRY });
     S.session = j.session;
     S.screen = 'session';
     render();
@@ -260,7 +339,7 @@ function sessionPhase(s) {
   if (s.state === 'stopping') return ['stopping', 'Ending the session…'];
   if (s.state === 'ended') return s.exit && s.exit.error ? ['failed', s.kind === 'steam' ? 'Big Picture could not be opened' : s.kind === 'run' ? 'The game could not be played' : 'The session stopped with an error'] : ['ended', s.kind === 'steam' ? 'Big Picture is closed' : s.kind === 'run' ? 'The game has ended' : 'Session ended'];
   if (s.kind === 'steam') return s.lines.includes(':: Big Picture is open') ? ['running', 'Big Picture is open'] : ['preparing', 'Opening Big Picture…'];
-  if (s.kind === 'run') return s.lines.some((l) => l === ':: the game is running') ? ['running', 'Have fun!'] : ['preparing', 'Starting the game…'];
+  if (s.kind === 'run') return s.lines.some((l) => l === ':: the game is running') ? ['running', 'Have fun!'] : s.lines.some((l) => /^:: Steam (asks|could not sync)/.test(l)) ? ['preparing', 'Steam asks something first. Answer it in its window.'] : ['preparing', 'Starting the game…'];
   const started = s.lines.some((l) => /^:: starting \d+ instances/.test(l));
   const preparing = s.lines.some((l) => /preparing Wine prefix/.test(l));
   if (!started) return ['preparing', preparing ? 'Preparing the game. The first time can take several minutes.' : 'Preparing the game…'];
