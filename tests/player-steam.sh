@@ -1,16 +1,22 @@
 #!/usr/bin/env bash
+# Title: Set up this player's Steam
+# About: Opens a separate Steam for the player you pick. Each signs in once, with their own account, and starts the game there.
+#
 # A test, not part of the app yet: does a second, real Steam client work beside the user's own, and does
 # No Man's Sky stay open on it? If so, a player can play on it (a second --steam-player).
 #
-#   tests/second-steam.sh                          open player 2's Steam, in its own window
-#   tests/second-steam.sh --pad /dev/input/eventX  with this controller, and no other
-#   tests/second-steam.sh --pads                   list the controllers
-#   tests/second-steam.sh --check                  only test the sandbox: starts no Steam and no game
+#   tests/player-steam.sh                          open player 2's Steam, in its own window
+#   tests/player-steam.sh --player 1               open that player's Steam instead
+#   tests/player-steam.sh --pad /dev/input/eventX  with this controller, and no other
+#   tests/player-steam.sh --pads                   list the controllers
+#   tests/player-steam.sh --check                  only test the sandbox: starts no Steam and no game
 #
-# Player 2's Steam has its own home folder, which stays: signing in is needed once. Of the rest of the PC it
+# On a game's Fixes page in the app, it opens the Steam of the player you pick.
+#
+# Each player's Steam has its own home folder, which stays: signing in is needed once. Of the rest of the PC it
 # sees only the system's programs and settings (read-only), the graphics card, the desktop, sound and the
-# network. The game is your install, not a copy: it is only read, and what player 2's side writes to it goes
-# in their folder. Everything is in ~/.local/share/chimera-launcher/steam-homes/2; delete that to undo it all.
+# network. The game is your install, not a copy: it is only read, and what a player's side writes to it goes
+# in their folder. Everything is in ~/.local/share/chimera-launcher/steam-homes/<player>; delete that to undo it.
 # Env: APPID (another game), WIDTH and HEIGHT (of the window), CHIMERA_DATA, STEAM_ROOT.
 set -euo pipefail
 
@@ -18,7 +24,7 @@ APP=$(dirname "$(dirname "$(realpath "$0")")")
 APPID=${APPID:-275850}
 WIDTH=${WIDTH:-1280} HEIGHT=${HEIGHT:-720}
 STEAM_ROOT=$(realpath "${STEAM_ROOT:-$HOME/.local/share/Steam}")
-TOP=${CHIMERA_DATA:-$HOME/.local/share/chimera-launcher}/steam-homes/2
+PLAYER=${NL_PLAYER:-2}   # the app's Fixes page gives the player that was picked: a number, or "own"
 DNS=169.254.1.53   # pasta answers here with the PC's own DNS (as in lib/session.js)
 die() { echo "$*" >&2; exit 1; }
 
@@ -35,12 +41,16 @@ while (($#)); do
   case $1 in
     --pad) PAD=${2:?--pad needs a device, see --pads}; shift ;;
     --pads) pads; exit ;;
+    --player) PLAYER=${2:?--player needs a number}; shift ;;
     --check) CHECK=1 ;;
     -h|--help) sed -n '2,/^set /{/^set /d;s/^# \{0,1\}//;p}' "$0"; exit ;;
     *) die "unknown option $1 (see --help)" ;;
   esac
   shift
 done
+[[ $PLAYER != own ]] || die "Your own game uses your own Steam: start it the normal way. Pick a player to open theirs."
+[[ $PLAYER =~ ^[1-9][0-9]?$ ]] || die "not a player: $PLAYER"
+TOP=${CHIMERA_DATA:-$HOME/.local/share/chimera-launcher}/steam-homes/$PLAYER
 
 for c in bwrap pasta gamescope steam node flock dbus-run-session; do command -v "$c" >/dev/null || die "$c is needed"; done
 [[ -n ${WAYLAND_DISPLAY:-} && -n ${XDG_RUNTIME_DIR:-} ]] || die "run this in a terminal on the desktop (Wayland)"
@@ -57,13 +67,13 @@ GAME=$LIB/steamapps/common/$DIR
 [[ -d $GAME ]] || die "$GAME is not there"
 [[ $(field StateFlags) == 4 ]] || die "your Steam is not done installing or updating the game: let it finish first"
 
-# Player 2's side. What they change in the game belongs to one version of it: after an update they start clean.
-P2=$TOP/home P2APPS=$TOP/home/.local/share/Steam/steamapps
+# The player's side. What they change in the game belongs to one version of it: after an update they start clean.
+PHOME=$TOP/home APPS=$TOP/home/.local/share/Steam/steamapps
 OVER=$TOP/game-$APPID/$BUILD
-mkdir -p "$P2APPS/common/$DIR" "$OVER"/{changes,work}
-exec 9>"$TOP/lock"; flock -n 9 || die "player 2's Steam is open already"
+mkdir -p "$APPS/common/$DIR" "$OVER"/{changes,work}
+exec 9>"$TOP/lock"; flock -n 9 || die "player $PLAYER's Steam is open already"
 if [[ $(cat "$TOP/game-$APPID/build" 2>/dev/null) != "$BUILD" ]]; then   # so that their Steam finds it installed
-  cp "$MANIFEST" "$P2APPS/"; echo "$BUILD" > "$TOP/game-$APPID/build"
+  cp "$MANIFEST" "$APPS/"; echo "$BUILD" > "$TOP/game-$APPID/build"
 fi
 printf 'nameserver %s\n' "$DNS" > "$TOP/resolv.conf"
 
@@ -92,7 +102,7 @@ for s in "$WAYLAND_DISPLAY" pipewire-0 pulse/native; do
   if [[ -S $XDG_RUNTIME_DIR/$s ]]; then a+=(--bind "$XDG_RUNTIME_DIR/$s" "$XDG_RUNTIME_DIR/$s"); fi
 done
 # Their home, under the name of yours, and the game in it.
-a+=(--bind "$P2" "$HOME" --chdir "$HOME")
+a+=(--bind "$PHOME" "$HOME" --chdir "$HOME")
 a+=(--overlay-src "$GAME" --overlay "$OVER/changes" "$OVER/work" "$HOME/.local/share/Steam/steamapps/common/$DIR")
 # Your environment can hold keys and tokens, so only these. PROTON_LOG writes steam-<appid>.log in their home.
 a+=(--clearenv --setenv PATH /usr/local/bin:/usr/bin:/usr/sbin --setenv PROTON_LOG 1)
@@ -134,17 +144,17 @@ fi
 
 LOG=$TOP/steam.log
 cat <<T
-Player 2's Steam opens in its own window.
-PLEASE WAIT the first time: Steam downloads and updates itself in player 2's own folder, not in yours. That
+Player $PLAYER's Steam opens in its own window.
+PLEASE WAIT the first time: Steam downloads and updates itself in player $PLAYER's own folder, not in yours. That
 can take several minutes, and its window can stay black or close and open again. Leave it until it asks to sign in.
-  1. Player 2 signs in with their own account, which needs its own copy of the game: scan the QR code with
+  1. Player $PLAYER signs in with their own account, which needs its own copy of the game: scan the QR code with
      the Steam app on their phone. Steam then closes and opens again, as Big Picture.
   2. Start the game there. It is installed already; Steam may first get Proton and its runtime.
      If Steam wants to download the whole game (about 30 GB), stop it: then it did not accept the install.
   3. See if it stays open, then start it in your own Steam as well.
-To end: Power > Exit in that Steam, or Ctrl+C here.
+To end: Power > Exit in that Steam, or Ctrl+C ("Stop it" in the app) here.
 Logs: $LOG
-      $P2/steam-$APPID.log
+      $PHOME/steam-$APPID.log
 T
 # Steam has no setting for how to sign in. Its normal window has the QR code beside the password, so that one
 # opens until an account is there, and is closed once it is.
