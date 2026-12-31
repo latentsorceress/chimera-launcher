@@ -12,7 +12,7 @@ function lastPlayed(t) {
 }
 
 // ---------------------------------------------------------------- main screen
-// Tabs: Games is everything, Saves the save manager (gui/saves.js). LB and RB switch. Split screen is
+// Tabs: Games is everything, Saves the save manager (gui/saves.js) and players' Steam accounts (gui/steam.js). LB and RB switch. Split screen is
 // on each game's page.
 const TABS = [['games', 'Games'], ['saves', 'Saves']];
 const savesTab = () => S.tab === 'saves';
@@ -23,9 +23,12 @@ function setTab(step) {
 }
 const tabs = () => (SAVES_ONLY ? '' : `<nav class="tabs">${glyph('lb')}${TABS.map(([k, name]) => `<span class="tab${S.tab === k ? ' on' : ''}" data-tab="${k}">${name}</span>`).join('')}${glyph('rb')}</nav>`);
 
-// [{ title, tiles: [{ e } a game | { g } a game's saves ] }]: what the current tab shows.
+// [{ title, tiles: [{ e } a game | { g } a game's saves | { steam } the Steam accounts ] }]: what the current tab shows.
 function sections() {
-  if (savesTab()) return [{ title: '', tiles: S.games.map((g) => ({ g })) }];
+  if (savesTab()) {
+    const steam = steamTiles();
+    return [{ title: 'Steam', tiles: steam }, { title: steam.length ? 'Games' : '', tiles: S.games.map((g) => ({ g })) }];
+  }
   const wanted = S.filter.toLowerCase(), list = visible(S.entries).filter((e) => e.name.toLowerCase().includes(wanted));
   if (wanted) return [{ title: `Games with “${S.filter}”`, tiles: list.map((e) => ({ e })) }];
   const recent = list.filter((e) => e.lastPlayed).sort((a, b) => b.lastPlayed - a.lastPlayed).slice(0, 8);
@@ -35,6 +38,7 @@ function sections() {
 const allTiles = () => sections().flatMap((s) => s.tiles);
 
 function tile(t, i) {
+  if (t.steam) return `<div class="tile" data-f="${i}"><div class="art"><span class="fallback">Steam</span><img class="logo" src="/steam-logo" alt=""></div><div class="label">Steam accounts</div></div>`;
   const name = t.g ? t.g.game : t.e.name, img = t.g ? (t.g.hasCover ? `/art/${t.g.id}` : '') : imageOf(t.e);
   const solo = t.g ? t.g.solo : t.e.ids.length > 0 && t.e.ids.every((id) => (infoOf(id) || {}).solo);
   const missing = t.e && t.e.ids.length && !t.e.playWith && t.e.ids.every((id) => !(infoOf(id) || {}).exe);
@@ -55,8 +59,9 @@ SCREENS.library = {
   focusKey: () => String(S.lib),
   setFocus(k) { S.lib = Number(k); },
   after() {
+    if (!savesTab()) S.steamSeen = false; else if (!S.steamSeen) { S.steamSeen = true; loadSteam(); }
     const t = allTiles()[S.lib];
-    const line = !t ? ['', ''] : t.g ? [t.g.game, 'Open it to move, swap or keep its saves']
+    const line = !t ? ['', ''] : t.steam ? steamLine() : t.g ? [t.g.game, 'Open it to move, swap or keep its saves']
         : [t.e.name, [sourceName(t.e), lastPlayed(t.e.lastPlayed), t.e.ids.length ? 'Split screen is set up' : t.e.handlers.length ? 'Split screen available' : ''].filter(Boolean).join(' · ')];
     $('#finfo').innerHTML = `<h2>${esc(line[0])}</h2><p>${esc(line[1])}</p>`;
   },
@@ -74,7 +79,7 @@ SCREENS.library = {
     S.lib = Math.max(0, Math.min(S.lib, list.length - 1));
     if (!list.length) return;
     if (['up', 'down', 'left', 'right'].includes(btn)) S.lib = gridMove(list.length, S.lib, btn);
-    else if (btn === 'a') { const t = list[S.lib]; if (t.g) openSaves(t.g); else openGame(t.e.key); }
+    else if (btn === 'a') { const t = list[S.lib]; if (t.steam) return steamMenu(); else if (t.g) openSaves(t.g); else openGame(t.e.key); }
   },
 };
 

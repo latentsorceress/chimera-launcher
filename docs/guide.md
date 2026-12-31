@@ -6,6 +6,8 @@
 * [Screens](#screens)
 * [Network](#network)
 * [Side by side](#side-by-side)
+* [Steam accounts](#steam-accounts)
+* [Proton version](#proton-version)
 * [Saves](#saves)
 * [Game fixes](#game-fixes)
 * [Notes on some games](#notes-on-some-games)
@@ -24,9 +26,9 @@ After `sunshine-app`, restart Sunshine once so that it re-reads its app list. La
 | Screen | Controls |
 |---|---|
 | **Games**: everything, recently played first | A opens a game's page, Y searches, X changes the poster size, LB/RB switch to **Saves**, Menu (Start) opens the menu |
-| **Saves** tab: the [save manager](#saves) | A opens a game's saves |
+| **Saves** tab: the [save manager](#saves) | A opens a game's saves. Above the games, [**Steam accounts**](#steam-accounts) opens a list of the players' accounts in games where everyone has their own Steam |
 | **A game's page** | Play, split screen, saves, and hiding the game |
-| **Game lobby** | Everyone presses **A on their own controller** to join, in player order. One person can play with the keyboard and mouse instead: pick **Keyboard & mouse player** or click the empty join slot. B leaves (player 1's B goes back). The d-pad changes the handler's options, the screen split, private LAN or real network, and Proton game fixes. Start starts the game. **Set up players** makes the players' Wine prefixes without starting it. **How to play** shows all of the script's own instructions, such as how to join each other. Settings are remembered per game. |
+| **Game lobby** | Everyone presses **A on their own controller** to join, in player order. One person can play with the keyboard and mouse instead: pick **Keyboard & mouse player** or click the empty join slot. B leaves (player 1's B goes back). The d-pad changes the handler's options, the screen split, private LAN or real network, the [Proton version](#proton-version) and Proton game fixes. Start starts the game. **Set up players** makes the players' Wine prefixes without starting it. **How to play** shows all of the script's own instructions, such as how to join each other. Settings are remembered per game. |
 | **Get scripts**: the hub's most-downloaded handlers | Y searches with an on-screen keyboard, A shows details and downloads |
 | **Find the game folder** (when a game isn't found automatically) | A opens a folder, X goes up, LB/RB jump between home, Steam libraries and drives, Y uses the current folder |
 | **Session** | Hold View + Menu together (the two small middle buttons) for the [pause menu](#during-a-game). All other controller input goes to the games. Afterwards, A continues |
@@ -83,6 +85,32 @@ For games without LAN play or a handler: everyone plays their own copy of the ga
 * The save manager looks for the saves in the players' folders and in your own copy's Wine prefix (Steam or Lutris). If it finds none, play and save once. If it picked the wrong folder, change **Save folder** there.
 * Each copy needs its own share of memory and graphics power.
 * Games with anti-cheat, online-only games and games with extra copy protection may not start this way. Native Linux versions are not supported; install the Windows version (in Steam: force Proton).
+* Some games, such as No Man's Sky, do not start without the real Steam. In those, everyone plays on [their own Steam account](#steam-accounts).
+
+## Steam accounts
+
+In games that need the real Steam, side by side opens a separate Steam for each player, next to your own. Everyone needs their own account with their own copy of the game, which is installed once.
+
+* **Start game** asks **Who is playing?** for every player. Pick someone who has signed in here before, or **Someone new**, who then signs in to Steam in their part of the screen. Accounts belong to people, not to player numbers, and work in every game of this kind.
+* The first time, Steam and Proton are downloaded for that person: a bit over 1 GB, which takes up about 6 GB.
+
+**Steam accounts**, above the games in the **Saves** tab once somebody has signed in, lists them all. Your PC's own Steam is not in it and is never changed. There you can:
+
+* **Remove a game's saves** of one person, or **remove the account** from this PC. The Steam account itself and what is in the Steam Cloud stay.
+* **Clear shaders**, for one person or everyone. That can free several GB, and saves are not touched. Games can stutter at first, until the shaders are made again.
+* Turn **Shader downloads** off, for all of these accounts, from the next start. Steam then neither downloads shaders nor prepares them before a game. Those already there stay until you clear them.
+
+Nothing can be removed or cleared while a game is running.
+
+## Proton version
+
+**Proton** in a game's lobby picks what runs the game in split screen, from the versions installed on this PC. It is remembered per game. Playing alone uses what is set in Steam or Lutris.
+
+* Every version shows for how many people it worked, from the reports on [ProtonDB](https://www.protondb.com) of the last two years. **Recommended** is the installed one that most surely works: many good reports count for more than a few perfect ones. Versions that did better but are not installed are named above the list.
+* GE-Proton has many versions with few reports each, so they are counted together per series, such as GE-Proton10. **Steam's stable Proton** is whichever one was stable when the report was written.
+* **Automatic** is Chimera's usual version, or the one a [game fix](#game-fixes) asks for. In games where everyone has their own Steam, Steam decides.
+* In those games, a Proton by Valve is downloaded by each player's Steam if it is not there yet, and a GE-Proton is shared from your own.
+* The reports come with Chimera, so they are as old as the date in the list. Only the overall rating is asked from protondb.com when you open the list, which tells the site the game's Steam ID. Without internet it is left out.
 
 ## Saves
 
@@ -138,10 +166,14 @@ Only games that need something special are listed here. All others use the same 
 * **Unlock everything** in the game's lobby opens all cars, parts and tracks for everyone. Turn it off for a normal career; progress saved while it was on can keep them.
 * The picture fills each part of the screen, side by side too, with [ThirteenAG's widescreen fix](https://github.com/ErjonKurti/NFS-MW-Widescreen). It is downloaded at the first start, so that one needs internet.
 
+### No Man's Sky
+
+Every player needs their own Steam account and copy of the game. See [its own page](../fixes/N/No%20Man's%20Sky%20(2016)/README.md).
+
 ### Skyrim Together Reborn
 
 * Skyrim Together loads SKSE and its plugins by itself. The launcher is given `SkyrimSE.exe`, so it does not ask for it.
-* It needs GE-Proton11-20 (`GE-Proton11-20-x86_64`) or GE-Proton10-34, and picks one of those by itself (`fixes/S/Skyrim Together Reborn (2022)`). With GE-Proton11-5 it closes seconds after starting. Setting `PROTONPATH` overrides the choice.
+* It needs GE-Proton11-20 (`GE-Proton11-20-x86_64`) or GE-Proton10-34, and picks one of those by itself (`fixes/S/Skyrim Together Reborn (2022)`). With GE-Proton11-5 it closes seconds after starting. Picking a **Proton** in the lobby or setting `PROTONPATH` overrides the choice.
 * Each player gets a Wine prefix only for this game (`prefixes/skyrimtogether-pN`): old Visual C++ files in the shared ones crash SKSE plugins such as RaceMenu.
 * **No keyboard needed:** the server starts with player 1, and each player joins it a few seconds after loading a save or starting a new game. A failed or lost connection is retried. This is a small script added to each player's temporary copy of the Skyrim Together UI (`autojoin.js` in the same folder), never to your install.
 * All players get the mods enabled in your own game: `Plugins.txt` is copied from the Steam prefix at each start.
@@ -152,5 +184,6 @@ Only games that need something special are listed here. All others use the same 
 * **Logs:** the GUI writes one log per session to `~/.local/share/chimera-launcher/logs/` and keeps the last 20. The last line says what ended the session: a controller, the menu, or the games by themselves. Controller disconnects are listed too.
 * **The pause menu does not open:** hold View and Menu on the *same* controller for half a second. The log lists each press, and says when they were let go too early.
 * **Lag or stuck input with Bluetooth controllers:** try USB cables first. A weak Bluetooth link looks just like a slow game.
+* **A game closes right after it starts, or does not start:** try the recommended [Proton version](#proton-version).
 * **A game hangs while it starts for the first time:** try `--no-protonfixes`.
 * **Players can't find each other:** use the private LAN (the default), not `--host-network`.

@@ -24,10 +24,29 @@ Each part follows what Nucleus does on Windows:
 | Goldberg Steam emulator | The build shipped in the Nucleus repository, downloaded from there at a pinned commit |
 | Running Windows games | [Proton](https://github.com/ValveSoftware/Proton) / [GE-Proton](https://github.com/GloriousEggroll/proton-ge-custom), through [umu-launcher](https://github.com/Open-Wine-Components/umu-launcher) |
 | Mods that some games need, such as the widescreen fix for Need for Speed: Most Wanted | Public repositories on GitHub, downloaded at a pinned version when you first play ([`fixes/`](../fixes/README.md)) |
+| Which Proton works for a game | Reports on [ProtonDB](https://www.protondb.com), from its [open data](https://github.com/bdefore/protondb-data) (ODbL), counted per version in `lib/protondb.json.gz` |
 | Windows, sandboxes | [gamescope](https://github.com/ValveSoftware/gamescope), [bubblewrap](https://github.com/containers/bubblewrap) |
 | **This repository** | The Linux implementation of the handler API, the launcher that ties the parts above together, and the GUI |
 
 This repository does not contain Nucleus itself, any handlers, emulator files, games or other people's saves.
+
+## A Steam for every player
+
+For games that close without the real Steam, `runtime/player-steam.sh` runs the real Steam client once per player:
+
+* Each has its own home folder in `~/.local/share/chimera-launcher/steam-homes/`, which belongs to a person, not to a player number. The sandbox (bubblewrap) starts empty: it sees the system read-only, that home, the installed game and one controller, but not your files or your own Steam.
+* The game is shared read-only. What a player's copy writes goes in a layer of their own.
+* Each has its own network address through `pasta`. Steam takes two clients on one account with the same address for one, and signs the first out.
+* The Proton picked in the lobby is written to that Steam's `config.vdf` just before it starts the game (`lib/steam-config.js`). **Automatic** takes it back, but leaves what a player chose in their Steam themselves. A GE-Proton is shared read-only from your own Steam.
+* With shader downloads off, that Steam starts with `-noshaders`.
+
+## Which Proton to recommend
+
+`lib/protondb.js` ranks versions by the low end of what their share of good reports can really be (the Wilson score), so that 3 of 3 does not beat 190 of 210. To update the reports, download the newest file from [protondb-data](https://github.com/bdefore/protondb-data/tree/master/reports) and run:
+
+```sh
+runtime/protondb-index.py reports_nov1_2026.tar.gz
+```
 
 ## Tested so far
 
@@ -41,7 +60,8 @@ This repository does not contain Nucleus itself, any handlers, emulator files, g
 Without a handler, each player in their own copy:
 
 * **Skyrim Special Edition** works.
-* **No Man's Sky** closes right after it starts, because it needs the real Steam client.
+* **No Man's Sky** needs the real Steam client, so each player gets their own in a sandbox ([above](#a-steam-for-every-player)), signed in to their own account. One player got to the game's menu while the second was signing in. Two players in the game at once are not yet tested. Neither is starting it with a picked Proton; that Steam skips shaders and finds a shared GE-Proton was checked with the real client.
+* Other games that need the real Steam close right after they start, unless their fix says so (`ownSteam`).
 
 ## Not supported (yet)
 

@@ -30,6 +30,10 @@ play options:
   -n, --players N         number of players (default: one per gamepad, at least 2)
   --pad I=/dev/input/eventX   give player I this gamepad (repeatable)
   --keyboard I            player I uses keyboard and mouse instead of a gamepad
+  --proton NAME           use this Proton: a name from 'protons' ('protons STEAM-ID' says what works for a game)
+  --no-shaders            games where everyone has their own Steam: it downloads no shaders
+  --person I=N            for games where everyone has their own Steam: whose player I uses, N from
+                          'people', or 'new' to sign in someone new
   --steam-player I        player I plays on your own Steam account (real Steam client, not
                           Goldberg), so progress and online sign-ins count; Steam must be running
   -o, --option KEY=VALUE  handler option (repeatable; default: the handler's default)
@@ -55,6 +59,9 @@ function parsePlay(args) {
     if (a === '-n' || a === '--players') o.players = Number(next());
     else if (a === '--pad') { const v = next(); o.pads[v.split('=')[0]] = v.slice(v.indexOf('=') + 1); }
     else if (a === '--keyboard') o.keyboardPlayer = Number(next());
+    else if (a === '--proton') o.proton = next();
+    else if (a === '--no-shaders') o.shaders = false;
+    else if (a === '--person') { const [i, id] = next().split('='); (o.people = o.people || [])[i - 1] = id; }
     else if (a === '--steam-player') o.steamPlayer = Number(next());
     else if (a === '-o' || a === '--option') { const v = next(); o.options[v.split('=')[0]] = v.slice(v.indexOf('=') + 1); }
     else if (a === '--game-path') o.gamePath = next();
@@ -71,6 +78,13 @@ function parsePlay(args) {
     else rest.push(a);
   }
   return { o, ref: rest.join(' ') };
+}
+
+// --proton: for this start only, before anything looks at which one to use.
+function useProton(id) {
+  if (!id) return;
+  const p = require('../lib/protondb').find(id); if (!p) throw new Error(`${id} is not installed. 'chimera-launcher protons' lists what is.`);
+  process.env.PROTONPATH = require('../lib/paths').protonPath = p.dir;
 }
 
 (async () => {
@@ -130,9 +144,25 @@ function parsePlay(args) {
       pads.forEach((p, i) => console.log(`player ${i + 1}: ${p.ev} ${p.js ? '(' + p.js + ') ' : ''}${p.name}`));
       break;
     }
+    case 'protons': {   // what is installed, and with a Steam ID what people report on ProtonDB
+      const db = require('../lib/protondb'), have = db.installed(), id = args[0];
+      if (!id) { for (const p of have) console.log(p.id); break; }
+      if (!/^\d+$/.test(id)) throw new Error("usage: chimera-launcher protons [STEAM ID]");
+      const r = await db.rating(id), list = db.advice(id, have);
+      if (r) console.log(`ProtonDB: ${r.tier}, ${r.total} reports`);
+      for (const x of list) console.log(`${x.best ? '*' : ' '} ${x.label.padEnd(24)} worked for ${x.yes} of ${x.yes + x.no}  ${x.use || '(not installed)'}`);
+      if (!list.length) console.log('too few reports for this game');
+      break;
+    }
+    case 'people': {   // for games where every player has their own Steam (lib/player-steam.js)
+      const all = require('../lib/player-steam').people();
+      console.log(all.length ? all.map((p) => `${p.id}  ${p.name}`).join('\n') : 'nobody has signed in yet');
+      break;
+    }
     case 'play': {
       const { o, ref } = parsePlay(args);
       if (!ref) throw new Error('play: which game?');
+      useProton(o.proton);
       await require('../lib/bluetooth').trustPads(log);
       await session.play(ref, o, log);
       break;
@@ -148,6 +178,7 @@ function parsePlay(args) {
     case 'prepare': {   // used by the save manager: make a player's prefix without starting the game
       const { o, ref } = parsePlay(args);
       if (!ref || !Number.isInteger(o.players) || o.players < 1 || o.players > 16) throw new Error('usage: chimera-launcher prepare GAME -n PLAYER');
+      useProton(o.proton);
       await session.prepare(ref, o.players, o, log);
       break;
     }

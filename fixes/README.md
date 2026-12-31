@@ -8,6 +8,7 @@ E/Example Game (2016)/
   index.js           what the app does by itself when you play together
   scripts/*.sh       scripts for the game's Fixes page (.sh, .py or .js)
   saves/<name>/      saves for the game's Fixes page: the files as they are in the game's save folder
+  README.md          notes for people: what to know, and pictures
 ```
 
 Your own go in `~/.config/chimera-launcher/fixes/`, in the same form but without the letter folders; the app makes the folder when you add something on a game's Fixes page. Folders of the same name count as one, and an `index.js` of yours replaces the one here. Scripts and `index.js` are programs that run with your rights, so only add ones you trust.
@@ -33,11 +34,12 @@ and a `Where to get this save.txt` with the same for people who look in the fold
 ```js
 module.exports = {
   // Everything below is optional.
-  protons: ['GE-Proton10-34'],            // versions that work, best first; the first one installed is used
+  protons: ['GE-Proton10-34'],            // versions that work, best first; the first one installed is used, unless one is picked in the lobby
   prefix: 'example',                      // own Wine prefixes instead of the shared ones
   launch({ exe, log, resolveCI, toWin }) { return { args: ['-windowed'], readOnly: ['/folder/to/protect'] }; },
   prepare({ instRoot, i, options, hostIp, origUser, userDir, log, resolveCI, materialize }) {},   // for each player, before the start
   patches: [{ name, manual, find: Buffer, put: Buffer }],   // changes to the player's copy of the program (lib/patch.js)
+  ownSteam: true,                         // side by side: closes without the real Steam, so every player gets their own (lib/player-steam.js), and `protons` is not used
   dlls: ['winmm'],                        // use these files from the game's folder, not Wine's own (for mods)
   options: [{ key: 'ExampleCheats', name: 'Cheats', desc: '', value: false }],   // more choices for the lobby; prepare gets them in options
   saveName(file) { return file; },        // where a file of an injected save goes in the save folder, or null
