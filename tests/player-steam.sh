@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Title: Set up this player's Steam
-# About: Opens a separate Steam for the player you pick. Each signs in once, with their own account, and starts the game there. Split screen does not use it yet.
+# About: Opens a separate Steam for the player you pick. Each signs in once, with their own account, then the game starts there. Split screen does not use it yet.
 #
 # A test, not part of the app yet: does a second, real Steam client work beside the user's own, and does
 # No Man's Sky stay open on it? If so, a player can play on it (a second --steam-player).
@@ -149,11 +149,10 @@ PLEASE WAIT the first time: Steam downloads and updates itself in player $PLAYER
 can take several minutes, and its window can stay black or close and open again. Leave it until it asks to sign in.
   1. Player $PLAYER signs in with their own account, which needs its own copy of the game: scan the QR code with
      the Steam app on their phone. Steam then closes and opens again, as Big Picture.
-  2. Start the game THERE, in that Steam. Split screen in Chimera does not use these sign-ins yet.
-     Update the game in your own Steam first, or it is downloaded again for each player.
-     It is installed already; Steam may first get Proton and its runtime.
-     If Steam wants to download the whole game (about 30 GB), stop it: then it did not accept the install.
-  3. See if it stays open, then start it in your own Steam as well.
+  2. The game then starts by itself IN THAT WINDOW. Steam may first get Proton and its runtime: wait.
+     Preparing shaders can be skipped. If Steam wants to download the whole game (about 30 GB), stop it.
+  3. See if it gets to the main menu and stays open. Use the mouse: A on a controller is "Stop it" in the app.
+Play and split screen in Chimera do not use this Steam yet: they still close.
 To end: Power > Exit in that Steam, or Ctrl+C ("Stop it" in the app) here.
 Logs: $LOG
       $PHOME/steam-$APPID.log
@@ -180,8 +179,8 @@ INNER='
     kill "$w" 2>/dev/null
     signed_in || { echo "nobody signed in"; exit 1; }
   fi
-  "${scope[@]}" -e -- steam -gamepadui; r=$?
+  "${scope[@]}" -e -- steam -gamepadui -applaunch "$3"; r=$?
   # In a sandbox gamescope can crash (139) when it closes, after everything is done.
   ((r == 139)) && r=0
   exit "$r"'
-"${net[@]}" bwrap "${a[@]}" -- dbus-run-session -- bash -c "$INNER" steam "$WIDTH" "$HEIGHT" 2>&1 | cat > "$LOG" || { r=$?; echo "ended with code $r; the last lines of the log:" >&2; tail -n 15 "$LOG" >&2; exit "$r"; }
+"${net[@]}" bwrap "${a[@]}" -- dbus-run-session -- bash -c "$INNER" steam "$WIDTH" "$HEIGHT" "$APPID" 2>&1 | cat > "$LOG" || { r=$?; echo "ended with code $r; the last lines of the log:" >&2; tail -n 15 "$LOG" >&2; exit "$r"; }
