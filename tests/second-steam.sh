@@ -7,8 +7,9 @@
 #   tests/second-steam.sh --pads                   list the controllers
 #   tests/second-steam.sh --check                  only test the sandbox: starts no Steam and no game
 #
-# Player 2's Steam has its own home folder, which stays: signing in is needed once. Your own is not visible
-# to it. The game is your install, not a copy: it is only read, and what player 2's side writes to it goes
+# Player 2's Steam has its own home folder, which stays: signing in is needed once. Of the rest of the PC it
+# sees only the system's programs and settings (read-only), the graphics card, the desktop, sound and the
+# network. The game is your install, not a copy: it is only read, and what player 2's side writes to it goes
 # in their folder. Everything is in ~/.local/share/chimera-launcher/steam-homes/2; delete that to undo it all.
 # Env: APPID (another game), WIDTH and HEIGHT (of the window), CHIMERA_DATA, STEAM_ROOT.
 set -euo pipefail
@@ -66,30 +67,41 @@ if [[ $(cat "$TOP/game-$APPID/build" 2>/dev/null) != "$BUILD" ]]; then   # so th
 fi
 printf 'nameserver %s\n' "$DNS" > "$TOP/resolv.conf"
 
-a=(--dev-bind / / --unshare-user --uid "$(id -u)" --gid "$(id -g)" --unshare-pid --proc /proc --unshare-ipc --die-with-parent)
-# Steam finds a copy of itself through these, so player 2 has their own. The network is separate too (pasta).
-a+=(--tmpfs /tmp --perms 1777 --dir /tmp/.X11-unix --perms 1777 --tmpfs /dev/shm)
-a+=(--perms 0700 --tmpfs "$XDG_RUNTIME_DIR" --unsetenv DISPLAY --unsetenv DBUS_SESSION_BUS_ADDRESS)
-for s in "$WAYLAND_DISPLAY" pipewire-0 pulse/native; do
-  [[ $s != /* ]] || die "WAYLAND_DISPLAY is a path, which this test does not handle"
-  [[ -S $XDG_RUNTIME_DIR/$s ]] && a+=(--bind "$XDG_RUNTIME_DIR/$s" "$XDG_RUNTIME_DIR/$s")
+# The sandbox starts empty: only what is listed here is in it. The system, read-only:
+a=(--unshare-user --uid "$(id -u)" --gid "$(id -g)" --unshare-pid --unshare-ipc --unshare-uts --die-with-parent)
+a+=(--ro-bind /usr /usr --ro-bind /etc /etc --ro-bind /sys /sys --proc /proc --tmpfs /tmp --tmpfs /var --dir /var/tmp --tmpfs /run)
+for d in /bin /sbin /lib /lib64; do
+  if [[ -L $d ]]; then a+=(--symlink "$(readlink "$d")" "$d"); elif [[ -d $d ]]; then a+=(--ro-bind "$d" "$d"); fi
 done
-a+=(--ro-bind "$TOP/resolv.conf" "$(realpath /etc/resolv.conf)")
-# Only their controller. Without uinput their Steam makes no virtual one, which your game would see.
-a+=(--tmpfs /dev/input); [[ -e /dev/uinput ]] && a+=(--ro-bind /dev/null /dev/uinput)
-mine=()
+a+=(--ro-bind-try /run/udev /run/udev --ro-bind-try /var/cache/fontconfig /var/cache/fontconfig)
+a+=(--ro-bind "$TOP/resolv.conf" "$(realpath /etc/resolv.conf)" --perms 1777 --dir /tmp/.X11-unix)
+# Devices: the graphics card, and only their controller. Without uinput their Steam makes no virtual one,
+# which your game would see.
+a+=(--dev /dev)
+for d in /dev/dri /dev/nvidia* /dev/kfd /dev/ntsync; do [[ -e $d ]] && a+=(--dev-bind "$d" "$d"); done
+a+=(--dir /dev/input)
 if [[ -n $PAD ]]; then
   found=$(pads "$PAD"); [[ -n $found ]] || die "$PAD is not a controller (see --pads)"
   read -ra mine <<< "${found%%$'\t'*}"
   for d in "${mine[@]}"; do [[ $d == - ]] || a+=(--dev-bind "$d" "$d"); done
 fi
-for h in /dev/hidraw*; do [[ -e $h && " ${mine[*]} " != *" $h "* ]] && a+=(--ro-bind /dev/null "$h"); done
-# Your library first, in case it is in your home or theirs would be; then their home, and the game in it.
-a+=(--ro-bind "$LIB" "$LIB" --bind "$P2" "$HOME")
+# The desktop and sound.
+a+=(--perms 0700 --dir "$XDG_RUNTIME_DIR")
+[[ $WAYLAND_DISPLAY != /* ]] || die "WAYLAND_DISPLAY is a path, which this test does not handle"
+for s in "$WAYLAND_DISPLAY" pipewire-0 pulse/native; do
+  if [[ -S $XDG_RUNTIME_DIR/$s ]]; then a+=(--bind "$XDG_RUNTIME_DIR/$s" "$XDG_RUNTIME_DIR/$s"); fi
+done
+# Their home, under the name of yours, and the game in it.
+a+=(--bind "$P2" "$HOME" --chdir "$HOME")
 a+=(--overlay-src "$GAME" --overlay "$OVER/changes" "$OVER/work" "$HOME/.local/share/Steam/steamapps/common/$DIR")
-a+=(--chdir "$HOME" --setenv PROTON_LOG 1)   # writes steam-<appid>.log in their home
+# Your environment can hold keys and tokens, so only these. PROTON_LOG writes steam-<appid>.log in their home.
+a+=(--clearenv --setenv PATH /usr/local/bin:/usr/bin:/usr/sbin --setenv PROTON_LOG 1)
+for v in HOME USER LOGNAME SHELL LANG XDG_RUNTIME_DIR XDG_SESSION_TYPE WAYLAND_DISPLAY DRI_PRIME __NV_PRIME_RENDER_OFFLOAD __GLX_VENDOR_LIBRARY_NAME; do
+  if [[ -n ${!v:-} ]]; then a+=(--setenv "$v" "${!v}"); fi
+done
 
-net=(pasta --foreground --quiet --config-net -4 --no-pidns --dns-forward "$DNS" -t none -u none -T none -U none --)
+# --no-map-gw: by default pasta lets it reach the programs that listen on this PC only (127.0.0.1).
+net=(pasta --foreground --quiet --config-net -4 --no-pidns --no-map-gw --dns-forward "$DNS" -t none -u none -T none -U none --)
 
 # pasta's output has to be a pipe, hence the "| cat": it swaps a file for /dev/null.
 if ((CHECK)); then
@@ -98,26 +110,33 @@ if ((CHECK)); then
     game=$HOME/.local/share/Steam/steamapps/common/$1 real=$2 ok=0
     t() { if eval "$2" >/dev/null 2>&1; then echo "ok      $1"; else echo "FAILED  $1"; ok=1; fi; }
     t "their own home folder"          "[[ ! -e \$HOME/.config/chimera-launcher && -w \$HOME ]]"
+    t "your install is not visible"    "[[ ! -e \$real ]]"
+    t "nor are other folders"          "! ls -d /mnt /media /opt /srv /root /boot /run/media"
+    t "nor other home folders"           "[[ \$(ls -A /home) == \"\${HOME##*/}\" ]]"
+    t "the system is read-only"        "! touch /usr/.chimera-test && ! touch /etc/.chimera-test"
+    t "no other programs are visible"  "[[ \$(ls -d /proc/[0-9]* | wc -l) -lt 10 ]]"
     t "the game is there"              "[[ -n \$(ls -A \"\$game\") ]]"
     t "the game can be written to"     "echo x > \"\$game/.chimera-test\""
-    t "your install does not change"   "[[ ! -e \$real/.chimera-test ]]"
     rm -f "$game/.chimera-test"
-    t "your install is read-only"      "! touch \"\$real/.chimera-test\""
     t "a sandbox in it (for Proton)"   "bwrap --ro-bind / / --unshare-pid --proc /proc --dev /dev true"
     t "graphics"                       "ls /dev/dri/renderD*"
+    t "gamescope starts"               "timeout 20 gamescope --backend headless -- touch /tmp/ran; [[ -e /tmp/ran ]]"
     t "the desktop (Wayland)"          "[[ -S \$XDG_RUNTIME_DIR/\$WAYLAND_DISPLAY ]]"
     t "sound"                          "[[ -S \$XDG_RUNTIME_DIR/pulse/native ]]"
     t "names on the internet"          "getent ahostsv4 store.steampowered.com"
     t "the internet"                   "curl -sfm 15 -o /dev/null https://store.steampowered.com/"
     echo "        controllers: $(ls /dev/input | tr "\n" " ")"
-    exit $ok' check "$DIR" "$GAME" 2>&1 | cat
-  exit
+    echo "        in /: $(ls / | tr "\n" " ")"
+    exit $ok' check "$DIR" "$GAME" 2>&1 | cat || r=1
+  [[ ! -e $GAME/.chimera-test ]] || die "FAILED  your install was changed"
+  exit "${r:-0}"
 fi
 
 LOG=$TOP/steam.log
 cat <<T
 Player 2's Steam opens in its own window. The first time it downloads itself.
-  1. Player 2 signs in with their own account, which needs its own copy of the game.
+  1. Player 2 signs in with their own account, which needs its own copy of the game: scan the QR code with
+     the Steam app on their phone. Steam then closes and opens again, as Big Picture.
   2. Start the game there. It is installed already; Steam may first get Proton and its runtime.
      If Steam wants to download the whole game (about 30 GB), stop it: then it did not accept the install.
   3. See if it stays open, then start it in your own Steam as well.
@@ -125,5 +144,21 @@ To end: Power > Exit in that Steam, or Ctrl+C here.
 Logs: $LOG
       $P2/steam-$APPID.log
 T
-"${net[@]}" bwrap "${a[@]}" -- dbus-run-session -- \
-  gamescope -W "$WIDTH" -H "$HEIGHT" -w "$WIDTH" -h "$HEIGHT" -e -- steam -gamepadui 2>&1 | cat > "$LOG" || { r=$?; echo "ended with code $r; the last lines of the log:" >&2; tail -n 15 "$LOG" >&2; exit "$r"; }
+# Steam has no setting for how to sign in. Its normal window has the QR code beside the password, so that one
+# opens until an account is there, and is closed once it is.
+# shellcheck disable=SC2016
+INNER='
+  users=$HOME/.local/share/Steam/config/loginusers.vdf
+  scope=(gamescope -W "$1" -H "$2" -w "$1" -h "$2")
+  signed_in() { grep -qE "\"[0-9]{17}\"" "$users" 2>/dev/null; }
+  if ! signed_in; then
+    ( until signed_in; do sleep 2; done; sleep 10; steam -shutdown ) & w=$!
+    "${scope[@]}" -- steam
+    kill "$w" 2>/dev/null
+    signed_in || { echo "nobody signed in"; exit 1; }
+  fi
+  "${scope[@]}" -e -- steam -gamepadui; r=$?
+  # In a sandbox gamescope can crash (139) when it closes, after everything is done.
+  ((r == 139)) && r=0
+  exit "$r"'
+"${net[@]}" bwrap "${a[@]}" -- dbus-run-session -- bash -c "$INNER" steam "$WIDTH" "$HEIGHT" 2>&1 | cat > "$LOG" || { r=$?; echo "ended with code $r; the last lines of the log:" >&2; tail -n 15 "$LOG" >&2; exit "$r"; }
