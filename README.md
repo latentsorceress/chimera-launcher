@@ -47,6 +47,7 @@ Or build an AppImage, one file that includes node, with `packaging/appimage/buil
 
 * [Using Chimera](docs/guide.md): controls, screens, saves, game fixes, notes on some games and troubleshooting
 * [Command line](docs/command-line.md)
+* [Tested games](docs/tested-games.md)
 * [How it works](docs/how-it-works.md), what was tested and what is not supported yet
 * [Adding fixes for a game](fixes/README.md)
 
