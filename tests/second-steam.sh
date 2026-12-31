@@ -134,7 +134,9 @@ fi
 
 LOG=$TOP/steam.log
 cat <<T
-Player 2's Steam opens in its own window. The first time it downloads itself.
+Player 2's Steam opens in its own window.
+PLEASE WAIT the first time: Steam downloads and updates itself in player 2's own folder, not in yours. That
+can take several minutes, and its window can stay black or close and open again. Leave it until it asks to sign in.
   1. Player 2 signs in with their own account, which needs its own copy of the game: scan the QR code with
      the Steam app on their phone. Steam then closes and opens again, as Big Picture.
   2. Start the game there. It is installed already; Steam may first get Proton and its runtime.
