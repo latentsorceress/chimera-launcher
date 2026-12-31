@@ -1,15 +1,13 @@
 #!/usr/bin/env bash
-# Title: Set up this player's Steam
-# About: Opens a separate Steam for the player you pick. Each signs in once, with their own account, then the game starts there. Split screen does not use it yet.
+# A player's own, real Steam client beside the user's, in a sandbox, for games that do not start without Steam.
+# lib/player-steam.js starts one per player for side by side; signing in is done first, on the game's Fixes page.
 #
-# A test, not part of the app yet: does a second, real Steam client work beside the user's own, and does
-# No Man's Sky stay open on it? If so, a player can play on it (a second --steam-player).
-#
-#   tests/player-steam.sh                          open player 2's Steam, in its own window
-#   tests/player-steam.sh --player 1               open that player's Steam instead
-#   tests/player-steam.sh --pad /dev/input/eventX  with this controller, and no other
-#   tests/player-steam.sh --pads                   list the controllers
-#   tests/player-steam.sh --check                  only test the sandbox: starts no Steam and no game
+#   runtime/player-steam.sh                          open player 2's Steam, to sign in and test the game
+#   runtime/player-steam.sh --player 1               open that player's Steam instead
+#   runtime/player-steam.sh --play                   for lib/player-steam.js: closes Steam when the game ends
+#   runtime/player-steam.sh --pad /dev/input/eventX  with this controller, and no other
+#   runtime/player-steam.sh --pads                   list the controllers
+#   runtime/player-steam.sh --check                  only test the sandbox: starts no Steam and no game
 #
 # On a game's Fixes page in the app, it opens the Steam of the player you pick.
 #
@@ -36,13 +34,14 @@ pads() {
   ' "$APP" "${1:-}"
 }
 
-PAD= CHECK=0
+PAD= CHECK=0 PLAY=0
 while (($#)); do
   case $1 in
     --pad) PAD=${2:?--pad needs a device, see --pads}; shift ;;
     --pads) pads; exit ;;
     --player) PLAYER=${2:?--player needs a number}; shift ;;
     --check) CHECK=1 ;;
+    --play) PLAY=1 ;;
     -h|--help) sed -n '2,/^set /{/^set /d;s/^# \{0,1\}//;p}' "$0"; exit ;;
     *) die "unknown option $1 (see --help)" ;;
   esac
@@ -97,15 +96,17 @@ if [[ -n $PAD ]]; then
 fi
 # The desktop and sound.
 a+=(--perms 0700 --dir "$XDG_RUNTIME_DIR")
-[[ $WAYLAND_DISPLAY != /* ]] || die "WAYLAND_DISPLAY is a path, which this test does not handle"
+[[ $WAYLAND_DISPLAY != /* ]] || die "WAYLAND_DISPLAY is a path, which this does not handle"
 for s in "$WAYLAND_DISPLAY" pipewire-0 pulse/native; do
   if [[ -S $XDG_RUNTIME_DIR/$s ]]; then a+=(--bind "$XDG_RUNTIME_DIR/$s" "$XDG_RUNTIME_DIR/$s"); fi
 done
 # Their home, under the name of yours, and the game in it.
 a+=(--bind "$PHOME" "$HOME" --chdir "$HOME")
 a+=(--overlay-src "$GAME" --overlay "$OVER/changes" "$OVER/work" "$HOME/.local/share/Steam/steamapps/common/$DIR")
-# Your environment can hold keys and tokens, so only these. PROTON_LOG writes steam-<appid>.log in their home.
-a+=(--clearenv --setenv PATH /usr/local/bin:/usr/bin:/usr/sbin --setenv PROTON_LOG 1)
+# Your environment can hold keys and tokens, so only these. PROTON_LOG writes steam-<appid>.log in
+# their home; it slows the game down, so only while testing.
+a+=(--clearenv --setenv PATH /usr/local/bin:/usr/bin:/usr/sbin)
+((PLAY)) || a+=(--setenv PROTON_LOG 1)
 for v in HOME USER LOGNAME SHELL LANG XDG_RUNTIME_DIR XDG_SESSION_TYPE WAYLAND_DISPLAY DRI_PRIME __NV_PRIME_RENDER_OFFLOAD __GLX_VENDOR_LIBRARY_NAME; do
   if [[ -n ${!v:-} ]]; then a+=(--setenv "$v" "${!v}"); fi
 done
@@ -143,16 +144,17 @@ if ((CHECK)); then
 fi
 
 LOG=$TOP/steam.log
-cat <<T
+rm -f "$PHOME/.chimera-stop"
+((PLAY)) || cat <<T
 Player $PLAYER's Steam opens in its own window.
 PLEASE WAIT the first time: Steam downloads and updates itself in player $PLAYER's own folder, not in yours. That
 can take several minutes, and its window can stay black or close and open again. Leave it until it asks to sign in.
   1. Player $PLAYER signs in with their own account, which needs its own copy of the game: scan the QR code with
      the Steam app on their phone. Steam then closes and opens again, as Big Picture.
-  2. The game then starts by itself IN THAT WINDOW. Steam may first get Proton and its runtime: wait.
+  2. The game then starts by itself in that window, as a test. Steam may first get Proton and its runtime: wait.
      Preparing shaders can be skipped. If Steam wants to download the whole game (about 30 GB), stop it.
   3. See if it gets to the main menu and stays open. Use the mouse: A on a controller is "Stop it" in the app.
-Play and split screen in Chimera do not use this Steam yet: they still close.
+When every player has done this, play side by side as usual.
 To end: Power > Exit in that Steam, or Ctrl+C ("Stop it" in the app) here.
 Logs: $LOG
       $PHOME/steam-$APPID.log
@@ -174,13 +176,23 @@ INNER='
   scope=(gamescope -W "$1" -H "$2" -w "$1" -h "$2")
   signed_in() { grep -qE "\"[0-9]{17}\"" "$users" 2>/dev/null; }
   if ! signed_in; then
+    [[ $4 == 1 ]] && { echo "not signed in"; exit 1; }
     ( until signed_in; do sleep 2; done; sleep 10; steam -shutdown ) & w=$!
     "${scope[@]}" -- steam
     kill "$w" 2>/dev/null
     signed_in || { echo "nobody signed in"; exit 1; }
   fi
+  if [[ $4 == 1 ]]; then   # playing: Steam closes when the game has ended, or when the app asks for it
+    (
+      stop() { [[ -e $HOME/.chimera-stop ]]; }
+      runs() { pgrep -f "SteamLaunch AppId=$1 -- " >/dev/null; }
+      until runs "$3" || stop; do sleep 1; done
+      until stop; do runs "$3" || { sleep 4; runs "$3" || break; }; sleep 1; done   # it may start itself again
+      steam -shutdown
+    ) &
+  fi
   "${scope[@]}" -e -- steam -gamepadui -applaunch "$3"; r=$?
-  # In a sandbox gamescope can crash (139) when it closes, after everything is done.
-  ((r == 139)) && r=0
+  # In a sandbox gamescope can crash (134 or 139) when it closes, after everything is done.
+  ((r == 139 || r == 134)) && r=0
   exit "$r"'
-"${net[@]}" bwrap "${a[@]}" -- dbus-run-session -- bash -c "$INNER" steam "$WIDTH" "$HEIGHT" "$APPID" 2>&1 | cat > "$LOG" || { r=$?; echo "ended with code $r; the last lines of the log:" >&2; tail -n 15 "$LOG" >&2; exit "$r"; }
+"${net[@]}" bwrap "${a[@]}" -- dbus-run-session -- bash -c "$INNER" steam "$WIDTH" "$HEIGHT" "$APPID" "$PLAY" 2>&1 | cat > "$LOG" || { r=$?; echo "ended with code $r; the last lines of the log:" >&2; tail -n 15 "$LOG" >&2; exit "$r"; }

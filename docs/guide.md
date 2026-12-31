@@ -138,6 +138,15 @@ Only games that need something special are listed here. All others use the same 
 * **Unlock everything** in the game's lobby opens all cars, parts and tracks for everyone. Turn it off for a normal career; progress saved while it was on can keep them.
 * The picture fills each part of the screen, side by side too, with [ThirteenAG's widescreen fix](https://github.com/ErjonKurti/NFS-MW-Widescreen). It is downloaded at the first start, so that one needs internet.
 
+### No Man's Sky
+
+* It does not start without the real Steam, so side by side opens a separate Steam for each player. **Everyone needs their own Steam account with their own copy of the game.** It is installed once.
+* First, once per player: **Fixes > Set up this player's Steam**. Steam downloads itself, the player signs in (their phone can scan the QR code), and the game starts as a test. This takes several minutes and about 9 GB per player, mostly Proton and shaders.
+* Then start **Side by side** as usual. Quit the game to close that player's Steam.
+* To play together, join each other in the game, through its own online multiplayer.
+* Saves are in each player's own Steam, so the **Saves** page does not show them. All of it is in `~/.local/share/chimera-launcher/steam-homes/`.
+* If your own Steam updates the game, let it finish before you play.
+
 ### Skyrim Together Reborn
 
 * Skyrim Together loads SKSE and its plugins by itself. The launcher is given `SkyrimSE.exe`, so it does not ask for it.

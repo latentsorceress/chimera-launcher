@@ -38,6 +38,7 @@ module.exports = {
   launch({ exe, log, resolveCI, toWin }) { return { args: ['-windowed'], readOnly: ['/folder/to/protect'] }; },
   prepare({ instRoot, i, options, hostIp, origUser, userDir, log, resolveCI, materialize }) {},   // for each player, before the start
   patches: [{ name, manual, find: Buffer, put: Buffer }],   // changes to the player's copy of the program (lib/patch.js)
+  ownSteam: true,                         // side by side: closes without the real Steam, so every player gets their own (lib/player-steam.js)
   dlls: ['winmm'],                        // use these files from the game's folder, not Wine's own (for mods)
   options: [{ key: 'ExampleCheats', name: 'Cheats', desc: '', value: false }],   // more choices for the lobby; prepare gets them in options
   saveName(file) { return file; },        // where a file of an injected save goes in the save folder, or null
