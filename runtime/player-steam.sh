@@ -175,16 +175,16 @@ INNER='
   users=$HOME/.local/share/Steam/config/loginusers.vdf
   scope=(gamescope -W "$1" -H "$2" -w "$1" -h "$2")
   signed_in() { grep -qE "\"[0-9]{17}\"" "$users" 2>/dev/null; }
+  stop() { [[ -e $HOME/.chimera-stop ]]; }   # the app asks Steam to close with this file
   if ! signed_in; then
-    [[ $4 == 1 ]] && { echo "not signed in"; exit 1; }
-    ( until signed_in; do sleep 2; done; sleep 10; steam -shutdown ) & w=$!
+    ( until signed_in || stop; do sleep 1; done; stop || sleep 10; steam -shutdown ) & w=$!
     "${scope[@]}" -- steam
     kill "$w" 2>/dev/null
-    signed_in || { echo "nobody signed in"; exit 1; }
+    stop && exit 0
+    signed_in || { echo "nobody signed in"; exit 3; }
   fi
   if [[ $4 == 1 ]]; then   # playing: Steam closes when the game has ended, or when the app asks for it
     (
-      stop() { [[ -e $HOME/.chimera-stop ]]; }
       runs() { pgrep -f "SteamLaunch AppId=$1 -- " >/dev/null; }
       until runs "$3" || stop; do sleep 1; done
       until stop; do runs "$3" || { sleep 4; runs "$3" || break; }; sleep 1; done   # it may start itself again
