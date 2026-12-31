@@ -42,7 +42,7 @@ async function runScript(s, t) {
   const o = {
     r: { lines: [], done: false }, focus: 0,
     render: () => `<div class="dialog tall" style="width:min(56rem,94vw)"><h2>${esc(s.title)} · ${esc(targetTitle(t))}</h2><pre class="output">${esc(o.r.lines.slice(-200).join('\n') || (o.r.done ? 'It said nothing.' : 'Running…'))}</pre>
-      <div class="menu"><div class="row${o.r.done ? ' primary' : ' danger'}" data-f="0"><span class="name">${o.r.done ? (o.r.code ? 'It failed · close' : 'Done · close') : 'Stop it'}</span></div></div></div>`,
+      <div class="menu"><div class="row${o.r.done ? ' primary' : ' danger'}" data-f="0"><span class="name">${o.r.done ? (!o.r.code ? 'Done · close' : o.r.stopped ? 'Stopped · close' : 'It failed · close') : 'Stop it'}</span></div></div></div>`,
     focusKey: () => '0', setFocus() {},
     async onButton(pad, btn) {
       if (btn !== 'a' && btn !== 'b') return;
