@@ -58,6 +58,10 @@ For games that close without the real Steam, `runtime/player-steam.sh` runs the 
 runtime/protondb-index.py reports_nov1_2026.tar.gz
 ```
 
+## Reconnecting a controller
+
+A sandbox shows a game one controller, bound in when it starts. After a disconnect that device is dead, even if the controller comes back under the same name. `runtime/replug.py` enters the running sandbox, takes the dead device out, and links to the new one, which a small process in there keeps open until the game ends. The game watches `/dev/input` and opens it. Nothing is restarted.
+
 ## Tested so far
 
 * All 600 most-downloaded hub handlers load and run their setup code without errors.

@@ -19,6 +19,9 @@ async function act(what, more) {
 function items() {
   const i = S.info, split = i.kind === 'split', out = [{ label: 'Resume', act: () => act('resume') }];
   if (i.keyboard) out.push({ label: 'Keyboard', sub: 'Type something into your game, such as a name', act: () => { S.screen = 'keyboard'; } });
+  for (const n of i.replug || []) {
+    out.push({ label: i.own ? 'Reconnect controller' : `Play with this controller as player ${n}`, sub: i.own ? 'If the pause menu works, but your game does not react to your controller' : `Player ${n}'s own controller is disconnected`, act: () => act('replug', { target: n }) });
+  }
   if (i.forward) {
     // A switch: it stays on, also after pausing, until it is turned off here.
     const all = Object.keys(i.speeds), who = S.everyone ? all : [String(N)], on = who.some((n) => i.speeds[n] > 1);
