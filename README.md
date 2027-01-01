@@ -8,7 +8,7 @@ Chimera puts the games you have in Steam, Lutris and your own folders in one ful
 * **Play together** in split screen, with the community's [Nucleus Co-op](https://github.com/SplitScreen-Me/splitscreenme-nucleus) scripts
 * **Play side by side**, everyone in their own copy with their own saves, in games without LAN play or a script 
 * **Everyone on their own Steam account**, in games that need the real Steam such as No Man's Sky: each player has their own sign-in and their own copy of the game
-* **Pick the Proton version** for each game, with a recommendation from what people report on [ProtonDB](https://www.protondb.com)
+* **Pick the Proton version** for each game, in split screen or alone (SteamTinkerLaunch included), with a recommendation from what people report on [ProtonDB](https://www.protondb.com)
 * **Pause everything** with Select + Start (or your controller's variant), for an on-screen keyboard and fast-forward through scenes that can't be skipped
 * **Choose the screens**: one for each player, or several players sharing a big one
 * **Manage saves**: copy, swap, keep and export them, or inject one you downloaded
