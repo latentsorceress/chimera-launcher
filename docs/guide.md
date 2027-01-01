@@ -120,13 +120,23 @@ Nothing can be removed or cleared while a game is running.
 
 ## Proton version
 
-**Proton** in a game's lobby picks what runs the game in split screen, from the versions installed on this PC. It is remembered per game. Playing alone uses what is set in Steam or Lutris.
+**Proton** in a game's lobby picks what runs the game in split screen, from the versions installed on this PC. It is remembered per game. For playing alone, see [below](#playing-alone).
 
 * Every version shows for how many people it worked, from the reports on [ProtonDB](https://www.protondb.com) of the last two years. **Recommended** is the installed one that most surely works: many good reports count for more than a few perfect ones. Versions that did better but are not installed are named above the list.
 * GE-Proton has many versions with few reports each, so they are counted together per series, such as GE-Proton10. **Steam's stable Proton** is whichever one was stable when the report was written.
 * **Automatic** is Chimera's usual version, or the one a [game fix](#game-fixes) asks for. In games where everyone has their own Steam, Steam decides.
 * In those games, a Proton by Valve is downloaded by each player's Steam if it is not there yet, and a GE-Proton is shared from your own.
 * The reports come with Chimera, so they are as old as the date in the list. Only the overall rating is asked from protondb.com when you open the list, which tells the site the game's Steam ID. Without internet it is left out.
+
+### Playing alone
+
+**More > Proton** on a Steam game's own page picks what Steam runs it with, with the same recommendation. It is the same setting as **Properties > Compatibility** in Steam, so it also counts when you start the game there.
+
+* Steam only takes this over while it is closed. Chimera asks first, then closes Steam, saves the choice and opens Steam again. It does not do that while Steam runs a game.
+* **SteamTinkerLaunch** is in the list if it is installed in Steam. It runs the game with its own settings, such as a script extender (SKSE, F4SE, NVSE). Picking a Proton instead stops using it for that game, and mods that need the script extender stop working. Chimera says so first.
+* **Proton inside SteamTinkerLaunch** changes the version and keeps the rest. Steam can stay open. It is there once the game was started with SteamTinkerLaunch.
+* The files from before the last change are kept next to them as `config.vdf.before-chimera` and `<Steam ID>.conf.before-chimera`.
+* Games in Lutris use the version set in Lutris.
 
 ## Saves
 

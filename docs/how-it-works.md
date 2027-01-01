@@ -50,6 +50,10 @@ For games that close without the real Steam, `runtime/player-steam.sh` runs the 
 * The Proton picked in the lobby is written to that Steam's `config.vdf` just before it starts the game (`lib/steam-config.js`). **Automatic** takes it back, but leaves what a player chose in their Steam themselves. A GE-Proton is shared read-only from your own Steam.
 * With shader downloads off, that Steam starts with `-noshaders`.
 
+## What Steam runs a game with
+
+`lib/play-proton.js` sets the Proton for playing alone in `CompatToolMapping` of Steam's own `config.vdf`. Steam writes that file again when it closes, so Chimera closes it first (`steam -shutdown`) and starts it again afterwards. The Proton inside SteamTinkerLaunch is `USEPROTON` in its `gamecfgs/id/<Steam ID>.conf`, which it reads at every start.
+
 ## Which Proton to recommend
 
 `lib/protondb.js` ranks versions by the low end of what their share of good reports can really be (the Wilson score), so that 3 of 3 does not beat 190 of 210. To update the reports, download the newest file from [protondb-data](https://github.com/bdefore/protondb-data/tree/master/reports) and run:

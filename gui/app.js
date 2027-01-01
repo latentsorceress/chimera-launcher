@@ -251,20 +251,52 @@ const setup = {
     if (btn === 'start' && (s.joined.includes(pad) || !realPad(pad))) startGame();
   },
 };
-// Which Proton: the installed ones, those that work for most people on ProtonDB first.
+// Which Proton: the installed ones, those that work for most people on ProtonDB first. d: what the app knows,
+// now: the chosen id. Returns { text, items }, where set(id) gives what an item does.
+function protonList(d, now, set, steamId = true) {
+  const of = (id) => (d.installed.find((p) => p.id === id) || {}).label, mark = (id) => (id === now ? ' · now' : '');
+  const share = (x) => `works for ${x.yes} of ${x.yes + x.no} people`;
+  const here = d.advice.filter((x, i) => x.use && d.advice.findIndex((y) => y.use === x.use) === i).sort((a, b) => b.best - a.best);
+  const at = d.advice.findIndex((x) => x.best), better = d.advice.slice(0, at < 0 ? 3 : at).filter((x) => !x.use);
+  return { text: [
+    d.rating ? `ProtonDB rates this game ${d.rating.tier}, from ${plural(d.rating.total, 'report')}.` : !steamId ? 'This game is not on Steam, so ProtonDB has no reports of it.' : d.advice.length ? '' : 'ProtonDB has too few recent reports of this game to recommend one.',
+    d.advice.length ? `The numbers are from ProtonDB's reports of the two years up to ${when(d.until)}.` : '',
+    better.length ? `Not installed here: ${better.map((x) => `${x.label} (${share(x)})`).join(', ')}.` : ''].filter(Boolean).join('\n'),
+  items: [
+    ...here.map((x) => ({ label: `${of(x.use)}${x.best ? ' · Recommended' : ''}`, sub: `${x.label === of(x.use) ? '' : x.label + ': '}${share(x)}${mark(x.use)}`, act: set(x.use) })),
+    ...d.installed.filter((p) => !here.some((x) => x.use === p.id)).map((p) => ({ label: p.label, sub: `No reports to go by${mark(p.id)}`, act: set(p.id) }))] };
+}
+// For split screen.
 async function pickProton(s) {
   const d = await api('/api/proton?id=' + s.game.id), of = (id) => (d.installed.find((p) => p.id === id) || {}).label;
   const set = (id) => async () => { await api('/api/proton', { id: s.game.id, proton: id }); s.proton = s.game.settings.proton = id; toast(id ? `${of(id)} will be used` : 'Proton is chosen automatically', 'good'); };
-  const share = (x) => `works for ${x.yes} of ${x.yes + x.no} people`, now = (id) => (id === s.proton ? ' · now' : '');
-  const here = d.advice.filter((x, i) => x.use && d.advice.findIndex((y) => y.use === x.use) === i).sort((a, b) => b.best - a.best);
-  const at = d.advice.findIndex((x) => x.best), better = d.advice.slice(0, at < 0 ? 3 : at).filter((x) => !x.use);
-  choose('Which Proton?', [
-    d.rating ? `ProtonDB rates this game ${d.rating.tier}, from ${plural(d.rating.total, 'report')}.` : !s.game.steamId ? 'This game is not on Steam, so ProtonDB has no reports of it.' : d.advice.length ? '' : 'ProtonDB has too few recent reports of this game to recommend one.',
-    d.advice.length ? `The numbers are from ProtonDB's reports of the two years up to ${when(d.until)}.` : '',
-    better.length ? `Not installed here: ${better.map((x) => `${x.label} (${share(x)})`).join(', ')}.` : ''].filter(Boolean).join('\n'), [
-    { label: 'Automatic', sub: `${s.game.ownSteam ? 'Steam decides' : "Chimera's usual one, or the one this game is known to need"}${now('')}`, act: set('') },
-    ...here.map((x) => ({ label: `${of(x.use)}${x.best ? ' · Recommended' : ''}`, sub: `${x.label === of(x.use) ? '' : x.label + ': '}${share(x)}${now(x.use)}`, act: set(x.use) })),
-    ...d.installed.filter((p) => !here.some((x) => x.use === p.id)).map((p) => ({ label: p.label, sub: `No reports to go by${now(p.id)}`, act: set(p.id) }))]);
+  const { text, items } = protonList(d, s.proton, set, s.game.steamId);
+  choose('Which Proton?', text, [
+    { label: 'Automatic', sub: `${s.game.ownSteam ? 'Steam decides' : "Chimera's usual one, or the one this game is known to need"}${s.proton ? '' : ' · now'}`, act: set('') }, ...items]);
+}
+// For playing alone: what Steam uses, SteamTinkerLaunch included.
+async function pickSteamProton(e) {
+  const d = await api('/api/steam/proton?key=' + encodeURIComponent(e.key)), t = d.tinker, on = t && d.now === t.id;
+  const of = (id) => (id ? t && id === t.id ? t.label : (d.installed.find((p) => p.id === id) || {}).label : 'What Steam picks');
+  const save = async (id, restart) => {
+    const o = { render: () => `<div class="dialog" style="width:min(40rem,90vw)"><h2>One moment</h2><div class="body">${restart ? 'Steam closes, and opens again once this is saved.' : 'Saving…'}</div><div class="spinner"></div></div>`, focusKey: () => '', setFocus() {}, async onButton() {} };
+    pushOverlay(o);
+    let r; try { r = await api('/api/steam/proton', { key: e.key, proton: id, restart }); } finally { closeOverlay(o); }
+    if (r.done) return toast(`${of(id)} will be used`, 'good');
+    confirmBox('Restart Steam?', 'Steam only takes this over while it is closed. Downloads continue afterwards.', [{ label: 'Restart Steam', act: () => save(id, true) }, { label: 'Cancel', act: () => {} }]);
+  };
+  const set = (id) => async () => (id === d.now && !d.other ? toast(`${of(id)} is used already`) : on && t.starts
+    ? confirmBox('Stop using SteamTinkerLaunch?', `It starts ${t.starts} for this game. Without it, Steam starts the game itself, and mods that need ${t.starts} do not work.\nTo keep it, change the Proton inside SteamTinkerLaunch instead.`, [{ label: `Use ${of(id)}`, act: () => save(id) }, { label: 'Cancel', act: () => {} }])
+    : save(id));
+  const inside = () => {
+    const l = protonList(d, t.uses, (id) => async () => { await api('/api/steam/tinker', { key: e.key, proton: id }); toast(`SteamTinkerLaunch will use ${of(id)}`, 'good'); });
+    choose('Proton inside SteamTinkerLaunch', l.text, l.items);
+  };
+  const { text, items } = protonList(d, d.now, set);
+  choose('What runs this game?', `${text}\nThis is for playing alone, and is the same setting as in Steam.${d.other ? ` It is set to ${d.other} there.` : ''}`, [
+    ...(on && t.ready ? [{ label: 'Proton inside SteamTinkerLaunch', sub: `Now ${t.usesName || 'not set'}${t.starts ? `. ${t.starts} is still started` : ''}`, act: inside }] : []),
+    ...(t ? [{ label: t.label, sub: `Runs the game with its own settings, such as a script extender${t.starts ? ` (${t.starts})` : ''}${on ? ' · now' : ''}`, act: on ? () => toast('SteamTinkerLaunch is used already') : set(t.id) }] : []),
+    { label: 'Automatic', sub: `Steam decides${!d.now && !d.other ? ' · now' : ''}`, act: set('') }, ...items]);
 }
 // Makes the prefixes of the first players without starting the game.
 async function setUpPlayers(s) {
